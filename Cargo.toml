@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/ocu-core", "crates/ocu-macos", "crates/ocu-linux", "crates/ocu-windows", "crates/ocu-mobile"]
+members = ["crates/ocu-core", "crates/ocu-macos", "crates/ocu-linux", "crates/ocu-windows", "crates/ocu-mobile", "crates/ocu-overlay"]
 
 [workspace.package]
 version = "0.11.1"

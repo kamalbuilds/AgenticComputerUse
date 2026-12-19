@@ -1,0 +1,18 @@
+[package]
+name = "ocu-overlay"
+description = "ocu-guard: a policy-enforcing, logging MCP proxy for opencomputeruse"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ocu-guard"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+# preserve_order: a filtered tools/list keeps the server's key order.
+serde_json = { workspace = true, features = ["preserve_order"] }
+base64.workspace = true
+sha2 = "0.10"
