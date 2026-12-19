@@ -16,15 +16,22 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use guard::agent::{self, Agent, Front, Planner, Reply, Request, Status};
+use guard::agent::{self, Agent, Format, Front, Planner, Reply, Request, Status, Warm};
 use ocu_overlay::grammar::{compile, Compiled};
-use ocu_overlay::model::{TurnEvent, Usage};
+use ocu_overlay::model::{Config, Pool, TurnEvent, Usage};
 use ocu_overlay::policy::Policy;
 use serde_json::{json, Value};
 
 const CALC: &str = include_str!("fixtures/calc-tree.txt");
 
 type Shared<T> = Arc<Mutex<T>>;
+
+const USED: Usage = Usage {
+    input: 2,
+    cache_read: 964,
+    cache_creation: 894,
+    output: 39,
+};
 
 /// Recorded turns, handed out one per call.
 struct Script {
@@ -100,6 +107,9 @@ struct Setup {
     turns: Vec<Vec<TurnEvent>>,
     running: bool,
     confirm_wait: Duration,
+    format: Format,
+    /// Stands in for claude: the pool runs this script per process.
+    pool: Option<String>,
 }
 
 impl Default for Setup {
@@ -109,6 +119,8 @@ impl Default for Setup {
             turns: Vec::new(),
             running: true,
             confirm_wait: Duration::from_secs(5),
+            format: Format::Lines,
+            pool: None,
         }
     }
 }
@@ -151,6 +163,16 @@ impl Rig {
             record: dir.join("record"),
             started: Arc::clone(&started),
         }));
+        if let Some(script) = setup.pool {
+            let mut config = Config::new(script);
+            config.program = concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/stream/claude.sh"
+            )
+            .into();
+            agent.planner = Some(Box::new(Warm::new(Pool::new(config).unwrap())));
+        }
+        agent.format = setup.format;
         let running = setup.running;
         agent.running = Box::new(move |_| running);
         // No test opens a real app; the fake server is told it joined one.
@@ -297,9 +319,14 @@ fn one_turn_with_the_digest_runs_and_passes_its_expect() {
         "one_turn",
         Setup {
             fake: args(&["--then", "{dir}/calc8", "--clicks", "1"]),
-            turns: vec![reply(
-                "click e9\nclick e20\nclick e17\nclick e24\nexpect e4 = \"8\"\ndone \"8\"",
-            )],
+            turns: vec![vec![
+                TurnEvent::Text(
+                    "click e9\nclick e20\nclick e17\nclick e24\nexpect e4 = \"8\"\ndone \"8\""
+                        .into(),
+                ),
+                TurnEvent::Usage(USED),
+                TurnEvent::Done { cut: false },
+            ]],
             ..Setup::default()
         },
     );
@@ -349,7 +376,10 @@ fn one_turn_with_the_digest_runs_and_passes_its_expect() {
         "done",
     ];
     assert!(order.map(stamp).windows(2).all(|w| w[0] <= w[1]), "{turn}");
-    assert!(turn.get("usage").is_some());
+    assert_eq!(
+        turn["usage"],
+        json!({ "input": 2, "cache_read": 964, "cache_creation": 894, "output": 39 })
+    );
 }
 
 #[test]
@@ -430,7 +460,11 @@ fn a_failed_line_runs_no_later_line_and_recovers() {
         "{input}"
     );
     assert!(input.contains("screen:\nv2 Calculator"), "{input}");
-    assert_eq!(*rig.resets.lock().unwrap(), 2, "task start and the failure");
+    assert_eq!(
+        *rig.resets.lock().unwrap(),
+        2,
+        "the failure and the task end"
+    );
 
     // Finished: the same process gets only what changed.
     let rig = Rig::start(
@@ -865,4 +899,473 @@ fn the_prompt_is_cacheable_and_teaches_only_lines_that_compile() {
         lines += 1;
     }
     assert!(lines > 10);
+}
+
+/// A stand-in claude that answers every message with `reply` and writes each
+/// message it got to a file named by its pid.
+fn claude(logs: &Path, reply: &str) -> String {
+    let answer = logs.join("answer");
+    let delta = json!({ "type": "stream_event", "event": { "delta": { "type": "text_delta", "text": reply } } });
+    let result = json!({ "type": "result", "is_error": false, "usage": {
+        "input_tokens": 2, "cache_read_input_tokens": 964,
+        "cache_creation_input_tokens": 894, "output_tokens": 39 } });
+    std::fs::write(&answer, format!("{delta}\n{result}\n")).unwrap();
+    format!(
+        "while read -r line; do printf '%s\\n' \"$line\" >> '{}'/$$.turns; cat '{}'; done",
+        logs.display(),
+        answer.display()
+    )
+}
+
+#[test]
+fn each_task_starts_on_a_process_with_no_transcript() {
+    let logs = dir("fresh_claude");
+    let rig = Rig::start(
+        "fresh",
+        Setup {
+            fake: args(&["--tree", "{dir}/calc8"]),
+            pool: Some(claude(&logs, "read e4\ndone")),
+            ..Setup::default()
+        },
+    );
+    for _ in 0..3 {
+        let got = rig.ask("what does Calculator show");
+        assert_eq!(got.status, Status::Ok, "{}", got.text);
+    }
+    // A command-line task takes no turn, so it must not cost a warm process.
+    assert_eq!(rig.ask("read e4").status, Status::Fail);
+    // Long enough for a wrongly retired process to write what it got.
+    std::thread::sleep(Duration::from_millis(500));
+    let transcripts: Vec<usize> = std::fs::read_dir(&logs)
+        .unwrap()
+        .map(|f| f.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "turns"))
+        // The interrupt a retired process gets is not a message of its task.
+        .map(|p| {
+            let got = std::fs::read_to_string(p).unwrap();
+            got.lines()
+                .filter(|l| l.contains(r#""type":"user""#))
+                .count()
+        })
+        .collect();
+    assert_eq!(transcripts, [1, 1, 1], "messages per process");
+
+    let log = lines(&rig.dir.join("log.jsonl"));
+    let turns: Vec<&Value> = log
+        .iter()
+        .filter(|e| e["decision"] == "turn" && e.get("usage").is_some())
+        .collect();
+    assert_eq!(turns.len(), 3, "{log:?}");
+    for turn in turns {
+        assert_eq!(
+            turn["usage"],
+            json!({ "input": 2, "cache_read": 964, "cache_creation": 894, "output": 39 })
+        );
+        assert!(turn["stages_ns"]["text_in"].is_u64(), "{turn}");
+    }
+}
+
+#[test]
+fn a_reply_that_ends_after_done_still_logs_its_tokens() {
+    let logs = dir("late_usage_claude");
+    let script = claude(&logs, "read e4\ndone\n").replace("cat ", "late ");
+    let answer = logs.join("answer");
+    let script = format!(
+        "late() {{ head -n 1 \"$1\"; sleep 0.3; tail -n 1 \"$1\"; }}; {script} # {}",
+        answer.display()
+    );
+    let rig = Rig::start(
+        "late_usage",
+        Setup {
+            fake: args(&["--tree", "{dir}/calc8"]),
+            pool: Some(script),
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("what does Calculator show");
+    assert_eq!(got.status, Status::Ok, "{}", got.text);
+    let log = lines(&rig.dir.join("log.jsonl"));
+    let turn = log.iter().find(|e| e["decision"] == "turn").unwrap();
+    assert_eq!(turn["usage"]["output"], 39, "{turn}");
+}
+
+/// The real stream counts a reply's input when it starts; this stand-in
+/// never gets to its end.
+#[test]
+fn a_reply_interrupted_by_a_failed_line_still_logs_its_tokens() {
+    let logs = dir("cut_claude");
+    let start = json!({ "type": "stream_event", "event": { "type": "message_start", "message": { "usage": {
+        "input_tokens": 2, "cache_read_input_tokens": 964,
+        "cache_creation_input_tokens": 894, "output_tokens": 6 } } } });
+    let delta = json!({ "type": "stream_event", "event": { "delta": { "type": "text_delta", "text": "tap e9\n" } } });
+    let answer = logs.join("answer");
+    std::fs::write(&answer, format!("{start}\n{delta}\n")).unwrap();
+    let rig = Rig::start(
+        "cut_usage",
+        Setup {
+            pool: Some(format!(
+                "while read -r line; do cat '{}'; done",
+                answer.display()
+            )),
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("press 7 in Calculator");
+    assert_eq!(got.status, Status::Fail, "{}", got.text);
+    let log = lines(&rig.dir.join("log.jsonl"));
+    let turns: Vec<&Value> = log.iter().filter(|e| e["decision"] == "turn").collect();
+    assert_eq!(turns.len(), 3, "{log:?}");
+    for turn in turns {
+        assert_eq!(
+            turn["usage"],
+            json!({ "input": 2, "cache_read": 964, "cache_creation": 894, "output": 6 })
+        );
+        assert_eq!(turn["usage_partial"], true, "{turn}");
+    }
+}
+
+#[test]
+fn a_turn_whose_app_fails_to_open_is_logged_with_its_tokens() {
+    let rig = Rig::start(
+        "launch_fails",
+        Setup {
+            fake: args(&["--fail", "start_session"]),
+            turns: vec![vec![
+                TurnEvent::Text("done".into()),
+                TurnEvent::Usage(USED),
+                TurnEvent::Done { cut: false },
+            ]],
+            running: false,
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("press 7 in Calculator");
+    assert_eq!(got.status, Status::Fail, "{}", got.text);
+    let log = lines(&rig.dir.join("log.jsonl"));
+    let turn = log
+        .iter()
+        .find(|e| e["decision"] == "turn")
+        .unwrap_or_else(|| panic!("no turn in {log:?}"));
+    assert_eq!(turn["usage"]["output"], 39, "{turn}");
+    assert_eq!(turn.get("usage_partial"), None, "{turn}");
+}
+
+#[test]
+fn batch_json_runs_through_the_same_path_with_the_same_receipt() {
+    let lines_reply = "click e9\nclick e20\nclick \"1\"\nclick e24\nexpect e4 = \"8\"\ndone \"8\"";
+    let json_reply = r#"```json
+{"steps":[{"tool":"click","element":"e9"},{"tool":"click","element":"e20"},{"tool":"click","find":"1"},{"tool":"click","element":"e24"},{"element":"e4","value":"8"},{"tool":"done","text":"8"}]}
+```"#;
+    let run = |name: &str, format: Format, text: &str| {
+        let rig = Rig::start(
+            name,
+            Setup {
+                fake: args(&["--then", "{dir}/calc8", "--clicks", "1"]),
+                turns: vec![reply(text)],
+                format,
+                ..Setup::default()
+            },
+        );
+        let got = rig.ask("7 plus 1 in Calculator");
+        assert_eq!(got.status, Status::Ok, "{}", got.text);
+        let (head, report) = got.text.split_once('\n').unwrap();
+        let head = head.rsplit_once("  ").unwrap().0.to_string();
+        (head, report.to_string(), rig.calls())
+    };
+    let lines = run("as_lines", Format::Lines, lines_reply);
+    let json = run("as_json", Format::BatchJson, json_reply);
+    assert_eq!(json, lines);
+}
+
+#[test]
+fn batch_json_keeps_quotes_and_refuses_what_lines_cannot_say() {
+    let text = "say \u{201c}hi\u{201d} \"now\" \\ then\nstop";
+    let rig = Rig::start(
+        "json_quotes",
+        Setup {
+            turns: vec![
+                reply(
+                    &json!({ "steps": [
+                        { "tool": "type_text", "text": text },
+                        { "tool": "start_session", "app": "Calculator", "args": ["-x"] },
+                        { "tool": "click", "element": "e9" },
+                    ] })
+                    .to_string(),
+                ),
+                reply(r#"{"steps":[{"tool":"run_recipe","name":"x"}]}"#),
+                reply("I cannot do that."),
+            ],
+            format: Format::BatchJson,
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("type it in Calculator");
+    assert_eq!(got.status, Status::Fail, "{}", got.text);
+    let calls = rig.calls();
+    let typed: Vec<&Value> = calls
+        .iter()
+        .filter(|(n, _)| n == "type_text")
+        .map(|(_, a)| &a["text"])
+        .collect();
+    assert_eq!(typed, [&json!(text)]);
+    assert_eq!(rig.clicked(), Vec::<String>::new());
+    assert!(!calls.iter().any(|(n, _)| n == "run_recipe"));
+    assert!(
+        rig.input(1).contains("line 2: unknown key args"),
+        "{}",
+        rig.input(1)
+    );
+    assert!(
+        rig.input(2).contains("unknown tool run_recipe"),
+        "{}",
+        rig.input(2)
+    );
+}
+
+#[test]
+fn every_batch_json_example_in_the_prompt_runs_as_steps() {
+    let examples: Vec<&str> = agent::PROMPT_JSON
+        .lines()
+        .filter(|l| l.starts_with("{\"steps\""))
+        .collect();
+    assert_eq!(examples.len(), 4);
+    for example in examples {
+        let rig = Rig::start(
+            "json_examples",
+            Setup {
+                turns: vec![reply(example)],
+                format: Format::BatchJson,
+                ..Setup::default()
+            },
+        );
+        rig.send(in_calculator("do the example"));
+        let seen = rig.seen.lock().unwrap().join("\n");
+        for bad in [
+            "unknown key",
+            "unknown tool",
+            "reply with one JSON",
+            "needs ",
+        ] {
+            assert!(!seen.contains(bad), "{example}: {seen}");
+        }
+    }
+    assert!(Format::parse(Some("yaml")).is_err());
+    assert_eq!(Format::parse(None).unwrap(), Format::Lines);
+}
+
+/// The engine is spawned while the pool refills; neither may get the other's
+/// pipes, or a closed process is never seen to end.
+#[test]
+fn engine_spawns_hold_no_other_childs_pipe() {
+    let logs = dir("pipes");
+    let fake = Path::new(env!("CARGO_BIN_EXE_ocu-guard")).with_file_name("examples/fake_mcp");
+    let engine = vec![
+        fake.to_str().unwrap().to_string(),
+        logs.join("record").to_str().unwrap().to_string(),
+    ];
+    for _ in 0..15 {
+        let pools: Vec<_> = (0..12)
+            .map(|_| {
+                let mut config = Config::new("while read -r line; do :; done");
+                config.program = concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/fixtures/stream/claude.sh"
+                )
+                .into();
+                std::thread::spawn(move || Pool::new(config).unwrap())
+            })
+            .collect();
+        let engines: Vec<_> = (0..12)
+            .map(|_| {
+                let engine = engine.clone();
+                std::thread::spawn(move || guard::Server::spawn(&engine).unwrap())
+            })
+            .collect();
+        let pools: Vec<Pool> = pools.into_iter().map(|t| t.join().unwrap()).collect();
+        let engines: Vec<guard::Server> = engines.into_iter().map(|t| t.join().unwrap()).collect();
+        let pids: Vec<String> = pools
+            .iter()
+            .flat_map(|p| [p.pids().active, p.pids().spare])
+            .flatten()
+            .chain(engines.iter().map(|e| e.id()))
+            .map(|pid| pid.to_string())
+            .collect();
+        // Past stderr, a child should hold no pipe at all.
+        let open = std::process::Command::new("/usr/sbin/lsof")
+            .args(["-a", "-d", "3-999", "-p", &pids.join(",")])
+            .output()
+            .unwrap();
+        let open = String::from_utf8_lossy(&open.stdout);
+        let leaked: Vec<&str> = open.lines().filter(|l| l.contains("PIPE")).collect();
+        assert!(leaked.is_empty(), "{leaked:#?}");
+    }
+}
+
+/// `ocu-guard do` against the real planner model and the fake engine. It
+/// opens Calculator, so that the running check sees it; the fake engine gets
+/// every click and the app itself none.
+#[test]
+fn live_seven_plus_one_takes_one_turn() {
+    if std::env::var("TANDEM_LIVE_MODEL").as_deref() != Ok("1") {
+        eprintln!("not run: set TANDEM_LIVE_MODEL=1");
+        return;
+    }
+    const RUNS: usize = 10;
+    let dir = dir("live");
+    let at = |file: &str| dir.join(file).to_str().unwrap().to_string();
+    std::fs::write(dir.join("calc"), CALC).unwrap();
+    let guard_bin = env!("CARGO_BIN_EXE_ocu-guard");
+    let fake = Path::new(guard_bin).with_file_name("examples/fake_mcp");
+    // The socket path has a length limit the target directory can pass.
+    let support = std::env::temp_dir().join(format!("tdm-live-{}", std::process::id()));
+    let was_open = std::process::Command::new("pgrep")
+        .args(["-x", "Calculator"])
+        .output()
+        .unwrap()
+        .status
+        .success();
+    let opened = std::process::Command::new("open")
+        .args(["-g", "-a", "Calculator"])
+        .status()
+        .unwrap();
+    assert!(opened.success());
+    std::thread::sleep(Duration::from_secs(1));
+
+    // In front of the real claude, a copy of every message it is sent.
+    let path = std::env::var_os("PATH").expect("a PATH");
+    let claude = std::env::split_paths(&path)
+        .map(|dir| dir.join("claude"))
+        .find(|p| p.is_file())
+        .expect("claude on PATH");
+    std::fs::create_dir(dir.join("bin")).unwrap();
+    let wrapper = dir.join("bin/claude");
+    let script = format!(
+        "#!/bin/sh\ntee -a '{}' | '{}' \"$@\"\n",
+        at("sent"),
+        claude.display()
+    );
+    std::fs::write(&wrapper, script).unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path =
+        std::env::join_paths(std::iter::once(dir.join("bin")).chain(std::env::split_paths(&path)))
+            .unwrap();
+    let run = |first: bool| {
+        let started = Instant::now();
+        let mut command = std::process::Command::new(guard_bin);
+        command
+            .env("TANDEM_SUPPORT_DIR", &support)
+            .env("PATH", &path)
+            .args(["do", "7 plus 1 in Calculator"]);
+        // Only the call that starts the agent may name its log and engine.
+        if first {
+            command
+                .args(["--log", &at("log.jsonl"), "--"])
+                .arg(&fake)
+                .args([at("record"), "--tree".into(), at("calc")])
+                .args(["--calc".into(), at("reset")]);
+        }
+        let out = command.output().unwrap();
+        (out, started.elapsed())
+    };
+    let mut report = String::from(
+        "| run | status | turns | first line ms | task ms | do wall ms | in | cache read | cache write | out |\n\
+         |---|---|---|---|---|---|---|---|---|---|\n",
+    );
+    let (mut ok, mut single) = (0, 0);
+    let mut logged = 0;
+    let mut record = 0;
+    let (mut sent, mut digests) = (0, 0);
+    for n in 1..=RUNS {
+        if n > 1 {
+            std::fs::write(dir.join("reset"), "").unwrap();
+            // A person's next task is not instant; the spare warms meanwhile.
+            std::thread::sleep(Duration::from_secs(2));
+        }
+        let (out, wall) = run(n == 1);
+        let receipt = String::from_utf8_lossy(&out.stdout).into_owned();
+        eprintln!("run {n}: {}", receipt.trim_end());
+        let log = lines(&dir.join("log.jsonl"));
+        let turns: Vec<&Value> = log[logged..]
+            .iter()
+            .filter(|e| e["decision"] == "turn")
+            .collect();
+        let first = turns.first().expect("a turn in the log");
+        let since = |name: &str, turn: &Value| {
+            let at = |n: &str| turn["stages_ns"][n].as_u64();
+            at(name)
+                .zip(at("text_in"))
+                .map_or(0, |(t, from)| (t - from) / 1_000_000)
+        };
+        let tokens = |key: &str| {
+            turns
+                .iter()
+                .map(|t| t["usage"][key].as_u64().unwrap_or(0))
+                .sum::<u64>()
+        };
+        let calls = lines(&dir.join("record"));
+        let clicks: Vec<&str> = calls[record..]
+            .iter()
+            .filter(|m| m["params"]["name"] == "click")
+            .filter_map(|m| m["params"]["arguments"]["element"].as_str())
+            .collect();
+        eprintln!("run {n}: clicked {clicks:?}");
+        let passed = out.status.code() == Some(0)
+            && receipt.starts_with("ok  ")
+            && receipt.contains("expect passed")
+            // 7, Add, 1 and Equals reached the engine in that order.
+            && ["e9", "e20", "e17", "e24"]
+                .iter()
+                .try_fold(clicks.iter(), |mut rest, want| {
+                    rest.any(|c| c == want).then_some(rest)
+                })
+                .is_some()
+            && tokens("output") > 0;
+        let messages: Vec<String> = std::fs::read_to_string(dir.join("sent"))
+            .unwrap()
+            .lines()
+            .filter(|l| l.contains(r#""type":"user""#))
+            .skip(sent)
+            .map(str::to_string)
+            .collect();
+        sent += messages.len();
+        // Turn 1 carried the screen: the prefetch, which turns alone miss.
+        let digest = messages
+            .first()
+            .is_some_and(|m| m.contains("screen:\\nv") && m.contains("[e9]"));
+        digests += usize::from(digest);
+        eprintln!("run {n}: turn 1 carried the digest: {digest}");
+        for message in messages.iter().skip(1) {
+            eprintln!("run {n}: a later turn got {message}");
+        }
+        ok += usize::from(passed);
+        single += usize::from(passed && turns.len() == 1);
+        report.push_str(&format!(
+            "| {n} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+            if passed { "ok" } else { "FAIL" },
+            turns.len(),
+            since("first_line", first),
+            since("done", turns[turns.len() - 1]),
+            wall.as_millis(),
+            tokens("input"),
+            tokens("cache_read"),
+            tokens("cache_creation"),
+            tokens("output"),
+        ));
+        logged = log.len();
+        record = calls.len();
+    }
+    if let Ok(mut agent) = UnixStream::connect(support.join("control.sock")) {
+        let _ = writeln!(agent, r#"{{"t":"quit"}}"#);
+        let _ = std::io::Read::read_to_end(&mut agent, &mut Vec::new());
+    }
+    let _ = std::fs::remove_dir_all(&support);
+    if !was_open {
+        let _ = std::process::Command::new("pkill")
+            .args(["-x", "Calculator"])
+            .status();
+    }
+    eprintln!("{report}");
+    assert_eq!(digests, RUNS, "turn 1 of every run carries the digest");
+    assert_eq!(ok, RUNS, "every run is ok with its expect passed");
+    assert!(single >= 9, "one model turn in {single} of {RUNS}");
 }

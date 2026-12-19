@@ -6,7 +6,8 @@
 pub enum TurnEvent {
     /// Text the model just wrote; one line may span several deltas.
     Text(String),
-    /// Token counts for the turn, as the API reported them.
+    /// Token counts for the turn, as the API reported them: once as the reply
+    /// starts and again with its final figures. The last one stands.
     Usage(Usage),
     /// The turn ended; `cut` when it stopped at its token limit.
     Done { cut: bool },
@@ -78,7 +79,8 @@ pub struct Pids {
 /// once can hand one child the other's pipe, which then never reaches its end.
 static SPAWNING: Mutex<()> = Mutex::new(());
 
-fn spawn(command: &mut Command) -> io::Result<Child> {
+/// Every spawn of a process that may run beside the pool goes through here.
+pub fn spawn(command: &mut Command) -> io::Result<Child> {
     let _one = SPAWNING.lock().unwrap_or_else(PoisonError::into_inner);
     command.spawn()
 }
@@ -339,6 +341,11 @@ fn parse(line: &str) -> Vec<TurnEvent> {
     match value["type"].as_str() {
         Some("stream_event") => {
             let event = &value["event"];
+            // Counted at the start too: a turn that is interrupted never
+            // reports again.
+            if event["type"] == "message_start" {
+                return vec![usage(&event["message"]["usage"])];
+            }
             match event["delta"]["text"].as_str() {
                 Some(text) if event["delta"]["type"] == "text_delta" => {
                     vec![TurnEvent::Text(text.into())]
