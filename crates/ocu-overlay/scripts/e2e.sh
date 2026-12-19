@@ -39,7 +39,10 @@ grep -qx start_session direct.txt || fail "no start_session"
 grep -qx screenshot direct.txt || fail "no screenshot"
 jq -r --argjson allow "$allow" 'select(.id==1) | .result.tools[].name | select(IN($allow[]))' \
     direct.jsonl >expected.txt
-diff expected.txt guarded.txt || fail "guarded list is not the direct list restricted to allow_tools"
+echo batch >>expected.txt
+[ "$(grep -cx batch guarded.txt)" = 1 ] || fail "guarded list does not have exactly one batch"
+diff expected.txt guarded.txt || fail "guarded list is not the direct list restricted to allow_tools plus batch"
+echo "batch entries: $(grep -cx batch guarded.txt)"
 removed=$(grep -vxF -f guarded.txt direct.txt | tr '\n' ' ' || true)
 if [ -n "$removed" ]; then
     echo "removed: $removed"
@@ -47,16 +50,22 @@ else
     echo "removed: nothing. The filter assertion is vacuous on this host; step 3 proves blocking."
 fi
 
-echo "== 3. guarded unlock_screen and http_server"
-printf '%s\n' "$init" "$ready" "$(call 2 unlock_screen '{}')" "$(call 3 http_server '{}')" |
+echo "== 3. guarded unlock_screen, http_server and a batch with a denied second step"
+steps='{"steps":[{"tool":"permissions"},{"tool":"unlock_screen"}]}'
+printf '%s\n' "$init" "$ready" "$(call 2 unlock_screen '{}')" "$(call 3 http_server '{}')" \
+    "$(call 4 batch "$steps")" |
     "$guard" mcp --log deny.jsonl -- "$ocu" mcp >denied.jsonl
 jq -c 'select(.id>=2)' denied.jsonl
-for id in 2 3; do
+for id in 2 3 4; do
     jq -e -s --argjson id "$id" 'any(.[]; .id==$id and .result.isError==true and
         (.result.content[0].text | startswith("blocked by ocu-guard: ")))' denied.jsonl >/dev/null ||
         fail "call $id was not blocked"
 done
-[ "$(jq -s '[.[] | select(.decision=="deny")] | length' deny.jsonl)" = 2 ] || fail "expected two deny lines"
+[ "$(jq -s '[.[] | select(.decision=="deny")] | length' deny.jsonl)" = 3 ] || fail "expected three deny lines"
+# Every call that reaches the server is logged "allow", answered or not.
+[ "$(jq -s '[.[] | select(.decision=="allow")] | length' deny.jsonl)" = 0 ] || fail "a call reached the server"
+jq -e -s 'any(.[]; .tool=="batch" and (.reason | startswith("step 2: ")))' deny.jsonl >/dev/null ||
+    fail "the batch was not blocked at step 2"
 jq -c '{tool,decision,reason}' deny.jsonl
 
 echo "== 4. guarded session"

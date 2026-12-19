@@ -12,6 +12,7 @@ A policy-enforcing, logging MCP proxy for `opencomputeruse mcp`. The MCP client 
 ```sh
 ocu-guard mcp [--policy FILE] [--log FILE] [-- CMD ARGS...]
 ocu-guard replay LOG [--policy FILE] [--log FILE] [-- CMD ARGS...]
+ocu-guard run STEPS [--policy FILE] [--log FILE] [-- CMD ARGS...]
 ocu-guard --version
 ```
 
@@ -19,7 +20,75 @@ ocu-guard --version
 
 `mcp` proxies JSON-RPC between the client and the server and exits with the server's status.
 
-`replay` starts a fresh server and re-sends the allowed calls of `LOG` in order, carrying new session ids into later calls. It prints one line per step, says whether each image hash matches the logged one, and exits 1 when a step that succeeded before now fails or the policy denies a step.
+`replay` starts a fresh server and re-sends the allowed calls of `LOG` in order, carrying new session ids into later calls. It prints one line per step, says whether each image hash matches the logged one, and exits 1 when a step that succeeded before now fails or the policy denies a step. A step that a batch picked with `find` is picked again from a fresh accessibility tree, so it lands on the right element after ids change.
+
+`run` executes one batch from the shell.
+
+## Batch and run
+
+`batch` is a tool ocu-guard adds to `tools/list`. One call runs up to 50 desktop steps in order and returns one line per step with its milliseconds, so a task costs one model turn instead of one per action. The `initialize` instructions tell the model how to use it.
+
+A step is a tool's own arguments plus `tool`. `session_id` comes from the batch or from an earlier `start_session` step, and action steps default to `screenshot: false`.
+
+| Step form | What it does |
+|---|---|
+| `{"tool": "press_key", "keys": "cmd+a"}` | Calls the tool. |
+| `{"tool": "click", "find": "Equals"}` | Picks the element from a fresh accessibility tree and clicks it. `find` also works with `set_value` and `element_action`. |
+| `{"find": "StaticText \"8\""}` | Waits until a line matches and returns the matching lines. |
+| `{"find": "Saving", "gone": true}` | Waits until nothing matches. |
+| `{"tool": "click", "find": "Not now", "optional": true}` | Skips the step when nothing matches. |
+
+`find` is an element's exact name, `desc` or value, or else any text from one tree line, ignoring case. When several elements match, the step stops with their lines instead of picking one. `timeout_ms` on a step sets how long `find` keeps reading the tree.
+
+The policy judges every step before the first one runs, so a batch with one blocked step does nothing at all. Each call the batch then makes, tree reads included, is judged again on its final arguments and logged with the batch id and step number. The text given to `find` stays in ocu-guard: the server receives an element id. A batch stops at its first failed step.
+
+Worked example, `7 + 1` in Calculator from the shell:
+
+```sh
+ocu-guard run '[{"tool":"start_session","app":"Calculator"},
+  {"tool":"click","find":"All Clear","optional":true,"timeout_ms":0},
+  {"tool":"click","find":"7"},{"tool":"click","find":"Add"},
+  {"tool":"click","find":"1"},{"tool":"click","find":"Equals"},
+  {"find":"StaticText"},{"tool":"end_session"}]'
+```
+
+Output of a run on an Apple silicon MacBook (macOS 26.4), with the session details of step 1 shortened:
+
+```
+1 start_session ok 888ms
+{ "session_id": "s2-ac648592649c2a25810ab5b31", ... }
+2 click ok 122ms [e6] Button desc="All Clear" @(64,133 48x48) actions=press
+3 click ok 53ms [e7] Button desc="7" @(10,187 48x48) actions=press
+4 click ok 58ms [e18] Button desc="Add" @(172,295 48x48) actions=press
+5 click ok 33ms [e15] Button desc="1" @(10,295 48x48) actions=press
+6 click ok 48ms [e22] Button desc="Equals" @(172,349 48x48) actions=press
+7 find ok 22ms
+[e2] StaticText "7+1" @(186,59 34x26)
+[e4] StaticText "8" @(201,89 19x36)
+8 end_session ok 55ms
+Session ended.
+total 1281ms
+```
+
+The five clicks and the read take 336 ms together. The same clicks with a screenshot after each one, the server's default for single calls, take 2889 ms.
+
+`scripts/ocu "task"` hands a task in plain words to a fast model whose only tool is `batch`. "Compute 7 plus 1 in Calculator and tell me the number" finishes in two model turns and 4.1 s, and "12 times 12" in two turns and 3.9 s.
+
+`ocu-guard run` takes the same steps as a file, as `-` for stdin, or as inline JSON; a bare array is the list of steps. It starts the server, runs the batch, ends any session the batch left open, and exits 0 when every step succeeds, 1 on a blocked or failed step, and 2 on a usage, parse, start or log error.
+
+```sh
+ocu-guard run '[{"tool":"start_session","app":"Calculator"},{"tool":"click","find":"7"}]'
+```
+
+| Limit | Value |
+|---|---|
+| Steps in a batch | 50 |
+| Time for one batch (`timeout_ms`) | 100 to 120000 ms, default 120000 |
+| Time for one `find` (step `timeout_ms`) | up to 30000 ms, default 2000 |
+| Time between tree reads | 50 ms |
+| Time for one server call | 300 s, then the server is stopped |
+| Lines a waiting step returns | 20 |
+| Text of one step | 20000 characters, errors 500 |
 
 ## Policy
 
@@ -39,8 +108,8 @@ A JSON object. A field that is left out takes its default. A file that is missin
 
 | Field | Meaning | Default |
 |---|---|---|
-| `allow_tools` | Exact names of the tools that pass. | The session, input, screenshot, accessibility tree and device tools. Excludes `unlock_screen`, `run_recipe`, `extract`, `http_server`, `list_devices`, `generate_skill`, `regenerate_key` and `remove_device`. |
-| `lanes` | Switches a family of tools by name prefix: `phone_`, `ios_simulator_`, `android_emulator_`; every other tool is `desktop`, including the tools that drive a session. | All on |
+| `allow_tools` | Exact names of the tools that pass. Leaving out `batch` turns it off. | The batch, session, input, screenshot, accessibility tree and device tools. Excludes `unlock_screen`, `run_recipe`, `extract`, `http_server`, `list_devices`, `generate_skill`, `regenerate_key` and `remove_device`. |
+| `lanes` | Switches a family of tools by name prefix: `phone_`, `ios_simulator_`, `android_emulator_`; every other tool is `desktop`, including the tools that drive a session. `batch` is in no lane: each step is judged by its own. | All on |
 | `deny_apps` | Apps no session may start. Matched against the name, path or bundle id, ignoring case and punctuation. | Password managers, system settings, terminals, Script Editor, Automator, Shortcuts |
 | `allow_apps` | When not empty, the only apps a session may start: names and bundle ids match ignoring case and punctuation, and a desktop path passes only when it is listed character for character. `deny_apps` still wins. | Empty |
 | `allow_active_window` | Lets `start_session` attach to the window in front. | `false` |
@@ -66,6 +135,8 @@ One JSON object per line:
  "decision": "allow", "reason": "allowed by policy", "is_error": false,
  "result": {"content": [{"type": "image", "data": {"sha256": "…", "bytes": 81234}, "mimeType": "image/png"}], "isError": false}}
 ```
+
+A call a batch made also has `"batch": {"id": 7, "step": 2, "find": "Equals"}`, and a waiting step is logged as the tool `find`.
 
 A blocked call is written at once with `"decision": "deny"`. An allowed call is written when the server answers, so the entry carries the result.
 

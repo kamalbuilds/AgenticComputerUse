@@ -31,6 +31,7 @@ const ALLOW_TOOLS: &[&str] = &[
     "android_emulator_list",
     "android_emulator_apps",
     "android_emulator_start_session",
+    "batch",
 ];
 
 const DENY_APPS: &[&str] = &[
@@ -135,7 +136,10 @@ impl Policy {
 
     /// Whether the tool is listed and its lane is on.
     pub fn allows_tool(&self, name: &str) -> bool {
-        let lane = if name.starts_with("phone_") {
+        // batch belongs to no lane: each of its steps is judged against its own.
+        let lane = if name == "batch" {
+            true
+        } else if name.starts_with("phone_") {
             self.lanes.phone
         } else if name.starts_with("ios_simulator_") {
             self.lanes.ios_simulator

@@ -24,14 +24,43 @@ ocu-guard: a policy-enforcing, logging MCP proxy
 USAGE:
     ocu-guard mcp [--policy FILE] [--log FILE] [-- CMD ARGS...]
     ocu-guard replay LOG [--policy FILE] [--log FILE] [-- CMD ARGS...]
+    ocu-guard run STEPS [--policy FILE] [--log FILE] [-- CMD ARGS...]
     ocu-guard --version
 
+STEPS is a file, `-` for stdin, or inline JSON.
 CMD defaults to `opencomputeruse mcp`.";
 
 /// How long a server may stay silent once its input is closed.
 const CLOSE_GRACE: Duration = Duration::from_secs(30);
-/// How long one replayed request may take.
+/// How long one request of the guard's own may take.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(300);
+
+const MAX_STEPS: usize = 50;
+const BATCH_MS: u64 = 120_000;
+const FIND_MS: u64 = 2_000;
+const MAX_FIND_MS: u64 = 30_000;
+const POLL_GAP: Duration = Duration::from_millis(50);
+const FIND_LINES: usize = 20;
+const TEXT_CHARS: usize = 20_000;
+const ERROR_CHARS: usize = 500;
+
+/// Actions that return a screenshot unless told not to.
+const QUIET: &[&str] = &[
+    "click",
+    "move_mouse",
+    "drag",
+    "scroll",
+    "type_text",
+    "press_key",
+    "set_value",
+    "element_action",
+    "choose_file",
+    "wait",
+];
+
+const BATCH_TOOL: &str = r#"{"name":"batch","description":"Run up to 50 desktop steps in order in one call and get one short line per step with its milliseconds. A step is a tool's own arguments plus \"tool\". session_id comes from the batch or from an earlier start_session step. Action steps default to screenshot:false. \"find\" picks the element for click, set_value or element_action from a fresh accessibility tree: text equal to a name, desc or value (e.g. Equals), else any text from one tree line (e.g. Button desc=\"7\"), case-insensitive. A step with \"find\" and no \"tool\" waits until it appears (or, with gone:true, disappears) and returns the matching lines. Several matches is an error, never a guess. The batch stops at the first failed step; with optional:true a step whose find never matches is skipped instead.","inputSchema":{"type":"object","required":["steps"],"properties":{"session_id":{"type":"string","description":"Filled into every step that takes a session and has none."},"timeout_ms":{"type":"integer","minimum":100,"maximum":120000,"default":120000,"description":"Budget for the whole batch; no step or tree read starts after it."},"steps":{"type":"array","minItems":1,"maxItems":50,"items":{"type":"object","additionalProperties":true,"properties":{"tool":{"type":"string","description":"Any listed tool except batch. Omit it for a wait/read step."},"find":{"type":"string","description":"Text equal to an element's name, desc or value, or a piece of one tree line without its [eN] prefix, e.g. Button desc=\"Equals\"."},"timeout_ms":{"type":"integer","minimum":0,"maximum":30000,"default":2000,"description":"How long find keeps re-reading the tree."},"gone":{"type":"boolean","default":false,"description":"Find-only step: wait until nothing matches."},"optional":{"type":"boolean","default":false,"description":"With find: skip the step instead of failing when nothing matches."}}}}}}}"#;
+
+const GUARD_INSTRUCTIONS: &str = "ocu-guard: only the listed tools work, and a policy judges and logs every call. Use batch: one call runs up to 50 steps in order and returns one line per step with its milliseconds. A step is a tool's arguments plus \"tool\"; session_id comes from the batch or an earlier start_session step; actions default to screenshot:false. Target elements with find or element ids, never x/y coordinates: a coordinate click costs about 300 ms more. find takes an element's name, desc or value (Equals), or text from one tree line (Button desc=\"7\"). Ids read before a batch are void once it uses find. Put text into fields with set_value; type_text sends one key at a time. Send several keys in one press_key, separated by spaces. Do not ask for screenshots unless the task needs pixels. End a batch with a find-only step to read the result; it waits, and takes gone:true or optional:true.";
 
 fn main() {
     match run() {
@@ -47,7 +76,7 @@ fn run() -> Result<i32> {
     let mut args = std::env::args().skip(1);
     let command = args.next().unwrap_or_default();
     match command.as_str() {
-        "mcp" | "replay" => {}
+        "mcp" | "replay" | "run" => {}
         "--version" => {
             println!("ocu-guard {}", env!("CARGO_PKG_VERSION"));
             return Ok(0);
@@ -74,8 +103,8 @@ fn run() -> Result<i32> {
                     bail!("no command after --");
                 }
             }
-            _ if command == "replay" && source.is_none() && !arg.starts_with('-') => {
-                source = Some(PathBuf::from(arg));
+            _ if command != "mcp" && source.is_none() && (arg == "-" || !arg.starts_with('-')) => {
+                source = Some(arg);
             }
             _ => bail!("unexpected argument \"{arg}\"\n\n{USAGE}"),
         }
@@ -85,13 +114,29 @@ fn run() -> Result<i32> {
     if child.is_empty() {
         child = vec![default_server()?, "mcp".into()];
     }
-    if command == "mcp" {
-        proxy(Guard::new(policy, Log::open(log)?), &child)
-    } else {
-        let source = source.ok_or_else(|| anyhow!("replay needs a LOG\n\n{USAGE}"))?;
-        // Read before opening the new log, which may be the same file.
-        let steps = read_steps(&source)?;
-        replay(Guard::new(policy, Log::open(log)?), &child, steps)
+    match command.as_str() {
+        "mcp" => proxy(Guard::new(policy, Log::open(log)?), &child),
+        "replay" => {
+            let source = source.ok_or_else(|| anyhow!("replay needs a LOG\n\n{USAGE}"))?;
+            // Read before opening the new log, which may be the same file.
+            let steps = read_steps(Path::new(&source))?;
+            replay(Guard::new(policy, Log::open(log)?), &child, steps)
+        }
+        _ => {
+            let source = source.ok_or_else(|| anyhow!("run needs STEPS\n\n{USAGE}"))?;
+            let text = if source == "-" {
+                std::io::read_to_string(std::io::stdin()).context("reading STEPS from stdin")?
+            } else if source.starts_with(['[', '{']) {
+                source
+            } else {
+                std::fs::read_to_string(&source).with_context(|| format!("reading {source}"))?
+            };
+            let mut batch: Value = serde_json::from_str(&text).context("parsing STEPS")?;
+            if batch.is_array() {
+                batch = json!({ "steps": batch });
+            }
+            run_steps(Guard::new(policy, Log::open(log)?), &child, &batch)
+        }
     }
 }
 
@@ -120,9 +165,14 @@ struct Call {
     id: Value,
     tool: Value,
     arguments: Value,
+    /// Set for a call that a batch made.
+    batch: Option<Value>,
 }
 
-struct Log(File);
+struct Log {
+    file: File,
+    failed: bool,
+}
 
 impl Log {
     fn open(path: Option<PathBuf>) -> Result<Self> {
@@ -150,7 +200,10 @@ impl Log {
             use std::os::unix::fs::PermissionsExt as _;
             file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
         }
-        Ok(Self(file))
+        Ok(Self {
+            file,
+            failed: false,
+        })
     }
 
     fn record(
@@ -162,7 +215,7 @@ impl Log {
         mut result: Value,
     ) -> Result<()> {
         hash_images(&mut result);
-        let mut line = serde_json::to_vec(&json!({
+        let mut entry = json!({
             "ts": now_ms() as u64,
             "id": call.id,
             "tool": call.tool,
@@ -171,10 +224,14 @@ impl Log {
             "reason": reason,
             "is_error": is_error,
             "result": result,
-        }))?;
-        line.push(b'\n');
-        self.0.write_all(&line).context("writing the log")?;
-        self.0.flush().context("writing the log")
+        });
+        if let Some(batch) = &call.batch {
+            entry["batch"] = batch.clone();
+        }
+        let line = line_of(&entry)?;
+        let wrote = self.file.write_all(&line).and_then(|()| self.file.flush());
+        self.failed |= wrote.is_err();
+        wrote.context("writing the log")
     }
 }
 
@@ -215,6 +272,9 @@ struct Guard {
     /// Requests awaiting a reply, by id; `Some` for tool calls. The server
     /// answers in order, so a reused id still pairs up.
     pending: HashMap<String, VecDeque<Option<Call>>>,
+    /// The batch step behind the guard's next own request.
+    step: Option<Value>,
+    batches: u64,
 }
 
 impl Guard {
@@ -223,6 +283,8 @@ impl Guard {
             policy,
             log,
             pending: HashMap::new(),
+            step: None,
+            batches: 0,
         }
     }
 
@@ -265,6 +327,14 @@ impl Guard {
             return Ok(true);
         };
         let id = msg.get("id");
+        if self.step.is_none() && id.is_some_and(reserved) {
+            replies.push(json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "error": { "code": -32600, "message": "request ids starting with ocu-guard/ are reserved" },
+            }));
+            return Ok(false);
+        }
         let mut call = None;
         if method == "tools/call" {
             let params = &msg["params"];
@@ -272,12 +342,18 @@ impl Guard {
                 id: id.cloned().unwrap_or(Value::Null),
                 tool: params["name"].clone(),
                 arguments: params.get("arguments").cloned().unwrap_or(json!({})),
+                batch: self.step.take(),
             };
-            if let Err(reason) = self.policy.judge(&judged.tool, &judged.arguments) {
-                let result = json!({
-                    "content": [{ "type": "text", "text": format!("blocked by ocu-guard: {reason}") }],
-                    "isError": true,
+            let verdict = self
+                .policy
+                .judge(&judged.tool, &judged.arguments)
+                .and_then(|()| match (judged.tool == "batch", &judged.batch) {
+                    (false, _) => Ok(()),
+                    (true, Some(_)) => Err("a batch step cannot be a batch".into()),
+                    (true, None) => Err("batch must be a request of its own, with an id".into()),
                 });
+            if let Err(reason) = verdict {
+                let result = failure(&format!("blocked by ocu-guard: {reason}"));
                 self.log
                     .record(&judged, "deny", &reason, true, result.clone())?;
                 if let Some(id) = id {
@@ -338,21 +414,43 @@ impl Guard {
             self.log
                 .record(&call, "allow", "allowed by policy", is_error, result)?;
         }
+        let batch = self.policy.allows_tool("batch");
+        let mut changed = false;
+        if batch
+            && msg
+                .pointer("/result/protocolVersion")
+                .is_some_and(Value::is_string)
+        {
+            let instructions = match msg["result"]["instructions"].as_str() {
+                Some(own) => format!("{own}\n\n{GUARD_INSTRUCTIONS}"),
+                None => GUARD_INSTRUCTIONS.to_string(),
+            };
+            msg["result"]["instructions"] = json!(instructions);
+            changed = true;
+        }
+        let more = msg
+            .pointer("/result/nextCursor")
+            .is_some_and(|c| !c.is_null());
         // Only tools/list answers carry `tools`; filtering every one of them
         // holds even when a client reuses ids.
         let Some(tools) = msg
             .pointer_mut("/result/tools")
             .and_then(Value::as_array_mut)
         else {
-            return Ok(false);
+            return Ok(changed);
         };
         let before = tools.len();
         tools.retain(|t| {
             t["name"]
                 .as_str()
-                .is_some_and(|n| self.policy.allows_tool(n))
+                .is_some_and(|n| n != "batch" && self.policy.allows_tool(n))
         });
-        Ok(tools.len() != before)
+        changed |= tools.len() != before;
+        if batch && !more {
+            tools.push(serde_json::from_str(BATCH_TOOL)?);
+            changed = true;
+        }
+        Ok(changed)
     }
 
     /// Calls the server never answered may still have run.
@@ -413,6 +511,8 @@ struct Server {
     stdin: Option<ChildStdin>,
     events: Receiver<Event>,
     sender: Sender<Event>,
+    /// Lines that arrived while the guard waited for its own reply.
+    held: VecDeque<Event>,
 }
 
 impl Server {
@@ -439,6 +539,7 @@ impl Server {
             child,
             events,
             sender,
+            held: VecDeque::new(),
         })
     }
 
@@ -492,8 +593,30 @@ fn proxy(mut guard: Guard, command: &[String]) -> Result<i32> {
     pump(std::io::stdin(), server.sender.clone(), Event::Client);
     let mut heard = Instant::now();
     loop {
-        match server.events.recv_timeout(Duration::from_millis(100)) {
+        let event = match server.held.pop_front() {
+            Some(event) => Ok(event),
+            None => server.events.recv_timeout(Duration::from_millis(100)),
+        };
+        match event {
             Ok(Event::Client(Some(line))) => {
+                let batch = serde_json::from_slice::<Value>(&line).ok().filter(|m| {
+                    guard.policy.allows_tool("batch")
+                        && m["method"] == "tools/call"
+                        && m["params"]["name"] == "batch"
+                        && m.get("id").is_some_and(|id| !id.is_null() && !reserved(id))
+                });
+                if let Some(msg) = batch {
+                    let args = msg["params"].get("arguments").cloned().unwrap_or(json!({}));
+                    if let Some((result, _)) = run_batch(&mut server, &mut guard, &msg["id"], &args)
+                    {
+                        let reply = json!({ "jsonrpc": "2.0", "id": msg["id"], "result": result });
+                        if !to_client(&line_of(&reply)?) {
+                            server.stdin = None;
+                        }
+                    }
+                    heard = Instant::now();
+                    continue;
+                }
                 let (forward, replies) = guard.client_line(&line)?;
                 for reply in replies {
                     if !to_client(&line_of(&reply)?) {
@@ -535,14 +658,578 @@ fn proxy(mut guard: Guard, command: &[String]) -> Result<i32> {
 }
 
 struct Step {
-    tool: Value,
+    /// "find" for a step that only reads the tree.
+    tool: String,
     arguments: Value,
+    find: Option<String>,
+    timeout_ms: u64,
+    gone: bool,
+    optional: bool,
+}
+
+fn parse_batch(args: &Value) -> Result<(Vec<Step>, u64), String> {
+    let args = args.as_object().ok_or("arguments are not an object")?;
+    let budget = match args.get("timeout_ms") {
+        None => BATCH_MS,
+        Some(t) => t
+            .as_u64()
+            .filter(|t| (100..=BATCH_MS).contains(t))
+            .ok_or_else(|| format!("timeout_ms must be an integer from 100 to {BATCH_MS}"))?,
+    };
+    let list = args
+        .get("steps")
+        .and_then(Value::as_array)
+        .filter(|s| (1..=MAX_STEPS).contains(&s.len()))
+        .ok_or_else(|| format!("steps must be an array of 1 to {MAX_STEPS} steps"))?;
+    let mut steps = Vec::new();
+    let mut read_at = None;
+    for (i, step) in list.iter().enumerate() {
+        let n = i + 1;
+        let err = |reason: &str| format!("step {n}: {reason}");
+        let mut arguments = step
+            .as_object()
+            .ok_or_else(|| err("not an object"))?
+            .clone();
+        let tool = match arguments.shift_remove("tool") {
+            None => None,
+            Some(Value::String(tool)) => Some(tool),
+            Some(_) => return Err(err("tool is not a string")),
+        };
+        let find = arguments.shift_remove("find");
+        let timeout = arguments.shift_remove("timeout_ms");
+        let gone = arguments.shift_remove("gone");
+        let optional = arguments.shift_remove("optional");
+        if tool.is_none() && find.is_none() {
+            return Err(err("needs a tool or a find"));
+        }
+        if tool.as_deref() == Some("batch") {
+            return Err(err("a batch step cannot be a batch"));
+        }
+        let find = match find {
+            None => None,
+            Some(Value::String(find)) if !norm(&find).is_empty() => Some(find),
+            Some(_) => return Err(err("find must be a non-empty string")),
+        };
+        if let (Some(tool), Some(_)) = (&tool, &find) {
+            if !["click", "set_value", "element_action"].contains(&tool.as_str()) {
+                return Err(err(
+                    "find works only with click, set_value or element_action",
+                ));
+            }
+            if arguments.contains_key("element") {
+                return Err(err("find and element cannot both be set"));
+            }
+        }
+        if tool.is_some() && gone.is_some() {
+            return Err(err("gone works only on a step without a tool"));
+        }
+        if find.is_none() && (optional.is_some() || timeout.is_some()) {
+            return Err(err("optional and timeout_ms need find"));
+        }
+        let timeout_ms = match timeout {
+            None => FIND_MS,
+            Some(t) => t
+                .as_u64()
+                .filter(|t| *t <= MAX_FIND_MS)
+                .ok_or_else(|| err("timeout_ms must be an integer up to 30000"))?,
+        };
+        let flag = |value: Option<Value>| match value {
+            None => Ok(false),
+            Some(Value::Bool(b)) => Ok(b),
+            Some(_) => Err(err("gone and optional are booleans")),
+        };
+        let (gone, optional) = (flag(gone)?, flag(optional)?);
+        if let (Some(element), Some(k)) = (arguments.get("element"), read_at) {
+            return Err(err(&format!(
+                "element {element} is stale after step {k} reads the tree; use find"
+            )));
+        }
+        if find.is_some()
+            || tool.as_deref() == Some("get_ui_tree")
+            || arguments.get("ui_tree") == Some(&Value::Bool(true))
+        {
+            read_at.get_or_insert(n);
+        }
+        steps.push(Step {
+            tool: tool.unwrap_or_else(|| "find".into()),
+            arguments: Value::Object(arguments),
+            find,
+            timeout_ms,
+            gone,
+            optional,
+        });
+    }
+    Ok((steps, budget))
+}
+
+/// An element line's id and the text after it.
+fn element(line: &str) -> Option<(&str, &str)> {
+    let line = line.trim_start_matches(' ');
+    let (digits, body) = line.strip_prefix("[e")?.split_once("] ")?;
+    let numbered = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+    numbered.then(|| (&line[1..digits.len() + 2], body))
+}
+
+/// Lower case, without the invisible format characters apps put in names.
+fn norm(s: &str) -> String {
+    s.chars()
+        .filter(|c| {
+            !matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
+                | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+        })
+        .collect::<String>()
+        .to_lowercase()
+        .trim()
+        .to_string()
+}
+
+/// The element lines whose name, value or desc equal `find`, else those that
+/// contain it.
+fn matches<'a>(tree: &'a str, find: &str) -> Vec<&'a str> {
+    let find = norm(find);
+    // The printer's own escaping of names.
+    let exact = format!("\"{}\"", find.replace('\n', "\\n").replace('"', "\\\""));
+    let lines: Vec<(&str, String)> = tree
+        .lines()
+        .filter_map(|l| element(l).map(|(_, body)| (l.trim(), norm(body))))
+        .collect();
+    let having = |text: &str| -> Vec<&'a str> {
+        lines
+            .iter()
+            .filter(|(_, body)| body.contains(text))
+            .map(|(line, _)| *line)
+            .collect()
+    };
+    let equal = having(&exact);
+    if equal.is_empty() {
+        having(&find)
+    } else {
+        equal
+    }
+}
+
+/// What one batch, run or replay carries between its steps.
+struct Run {
+    seq: u64,
+    k: u64,
+    /// The last tree read and its `[session_id, window_id]`; kept only while
+    /// no step has acted since.
+    tree: Option<(Value, String)>,
+    deadline: Instant,
+    session: Option<String>,
+    /// Sessions started and not ended.
+    open: Vec<String>,
+}
+
+impl Run {
+    fn new(seq: u64, budget: Duration, session: Option<String>) -> Self {
+        Self {
+            seq,
+            k: 0,
+            tree: None,
+            deadline: Instant::now() + budget,
+            session,
+            open: Vec::new(),
+        }
+    }
+
+    fn next_id(&mut self) -> Value {
+        self.k += 1;
+        json!(format!("ocu-guard/{}.{}", self.seq, self.k))
+    }
+}
+
+enum Outcome {
+    Done {
+        result: Value,
+        /// The tree line `find` resolved to.
+        line: Option<String>,
+    },
+    Skipped(String),
+}
+
+fn reserved(id: &Value) -> bool {
+    id.as_str().is_some_and(|id| id.starts_with("ocu-guard/"))
+}
+
+fn failure(text: &str) -> Value {
+    json!({ "content": [{ "type": "text", "text": text }], "isError": true })
+}
+
+fn text_of(result: &Value) -> &str {
+    result["content"][0]["text"].as_str().unwrap_or_default()
+}
+
+fn tree_key(arguments: &Value) -> Value {
+    json!([arguments["session_id"], arguments["window_id"]])
+}
+
+fn quiet(tool: &str, arguments: &mut Value) {
+    if let Some(map) = arguments.as_object_mut() {
+        if QUIET.contains(&tool) {
+            map.entry("screenshot").or_insert(Value::Bool(false));
+        }
+    }
+}
+
+/// One tool call of the guard's own, through the same admit and log path as a
+/// client's; returns its `{content, isError}`.
+fn send_call(
+    server: &mut Server,
+    guard: &mut Guard,
+    meta: Value,
+    id: Value,
+    tool: &str,
+    arguments: Value,
+) -> Value {
+    guard.step = (!meta.is_null()).then_some(meta);
+    let msg = json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "method": "tools/call",
+        "params": { "name": tool, "arguments": arguments },
+    });
+    match request(server, guard, &msg) {
+        Ok(mut reply) => match reply.get_mut("result") {
+            Some(result) => result.take(),
+            None => failure(&reply["error"].to_string()),
+        },
+        Err(e) => failure(&format!("{e:#}")),
+    }
+}
+
+/// Runs one step, for batch, run and replay alike.
+fn exec(
+    server: &mut Server,
+    guard: &mut Guard,
+    run: &mut Run,
+    step: &Step,
+    own_id: Value,
+    meta: Value,
+) -> Outcome {
+    let tool = step.tool.as_str();
+    let mut arguments = step.arguments.clone();
+    let mut line = None;
+    if let Some(find) = &step.find {
+        let mut scope = json!({});
+        for key in ["session_id", "window_id"] {
+            if let Some(value) = arguments.get(key) {
+                scope[key] = value.clone();
+            }
+        }
+        let key = tree_key(&scope);
+        let find_only = tool == "find";
+        let deadline = (Instant::now() + Duration::from_millis(step.timeout_ms)).min(run.deadline);
+        let mut cached = run
+            .tree
+            .as_ref()
+            .filter(|(of, _)| *of == key)
+            .map(|(_, text)| text.clone());
+        let mut reads = 0;
+        let found: Result<Vec<String>, String> = loop {
+            let fresh = cached.is_none();
+            let text = match cached.take() {
+                Some(text) => text,
+                None => {
+                    let id = run.next_id();
+                    let result = send_call(
+                        server,
+                        guard,
+                        meta.clone(),
+                        id,
+                        "get_ui_tree",
+                        scope.clone(),
+                    );
+                    reads += 1;
+                    if result["isError"] == true {
+                        break Err(format!("tree read failed: {}", text_of(&result)));
+                    }
+                    let text = text_of(&result).to_string();
+                    run.tree = Some((key.clone(), text.clone()));
+                    text
+                }
+            };
+            let hits = matches(&text, find);
+            if find_only {
+                if hits.is_empty() == step.gone {
+                    break Ok(hits.into_iter().map(String::from).collect());
+                }
+            } else if hits.len() == 1 {
+                break Ok(vec![hits[0].to_string()]);
+            } else if hits.len() > 1 {
+                break Err(format!(
+                    "{} elements match \"{find}\": {}; use text from one line",
+                    hits.len(),
+                    hits[..hits.len().min(5)].join(" | ")
+                ));
+            }
+            // A miss in the cached tree always earns one fresh read.
+            if !fresh || Instant::now() < deadline {
+                if fresh {
+                    std::thread::sleep(POLL_GAP);
+                }
+                if Instant::now() < run.deadline {
+                    continue;
+                }
+            }
+            let reason = if step.gone {
+                format!("\"{find}\" still there")
+            } else {
+                format!("nothing matches \"{find}\"")
+            };
+            if step.optional {
+                return Outcome::Skipped(reason);
+            }
+            let mut reason = format!("{reason} after {}ms", step.timeout_ms);
+            if !step.gone {
+                reason.push_str(&format!(" ({reads} tree reads)"));
+            }
+            break Err(reason);
+        };
+        if find_only {
+            let mut result = match found {
+                Err(e) => failure(&e),
+                Ok(lines) => {
+                    let mut text = if step.gone {
+                        "gone".to_string()
+                    } else {
+                        lines[..lines.len().min(FIND_LINES)].join("\n")
+                    };
+                    if lines.len() > FIND_LINES {
+                        text.push_str(&format!("\n… {} more", lines.len() - FIND_LINES));
+                    }
+                    json!({ "content": [{ "type": "text", "text": text }], "isError": false })
+                }
+            };
+            let call = Call {
+                id: run.next_id(),
+                tool: json!("find"),
+                arguments: scope,
+                batch: Some(meta),
+            };
+            let is_error = result["isError"] == true;
+            if let Err(e) = guard
+                .log
+                .record(&call, "allow", "guard step", is_error, result.clone())
+            {
+                result = failure(&format!("{e:#}"));
+            }
+            return Outcome::Done { result, line };
+        }
+        match found {
+            Err(e) => {
+                return Outcome::Done {
+                    result: failure(&e),
+                    line,
+                }
+            }
+            Ok(lines) => line = lines.into_iter().next(),
+        }
+        if let (Some((id, _)), Some(map)) =
+            (line.as_deref().and_then(element), arguments.as_object_mut())
+        {
+            map.insert("element".into(), json!(id));
+        }
+    }
+    let keeps_tree = arguments["ui_tree"] != true
+        && ([
+            "get_ui_tree",
+            "list_windows",
+            "list_sessions",
+            "permissions",
+            "screenshot",
+        ]
+        .contains(&tool)
+            || tool.ends_with("_list")
+            || tool.ends_with("_apps"));
+    if !keeps_tree {
+        run.tree = None;
+    }
+    let result = send_call(server, guard, meta, own_id, tool, arguments.clone());
+    if result["isError"] != true {
+        if tool == "get_ui_tree" {
+            run.tree = Some((tree_key(&arguments), text_of(&result).to_string()));
+        } else if tool.ends_with("start_session") {
+            if let Some(id) = session_id(&result) {
+                run.open.push(id.clone());
+                run.session = Some(id);
+            }
+        } else if tool == "end_session" {
+            if let Some(id) = arguments["session_id"].as_str() {
+                run.open.retain(|open| open != id);
+                if run.session.as_deref() == Some(id) {
+                    run.session = None;
+                }
+            }
+        }
+    }
+    Outcome::Done { result, line }
+}
+
+/// Runs a batch. `None` means the client cancelled it; otherwise the result
+/// and the sessions it left open.
+fn run_batch(
+    server: &mut Server,
+    guard: &mut Guard,
+    client_id: &Value,
+    args: &Value,
+) -> Option<(Value, Vec<String>)> {
+    guard.batches += 1;
+    let seq = guard.batches;
+    // All or nothing: a step the policy denies stops the batch before any
+    // step runs. Each call is judged again, on its final arguments, when sent.
+    let checked = guard
+        .policy
+        .allows_tool("batch")
+        .then_some(())
+        .ok_or_else(|| "tool \"batch\" is not allowed by policy".to_string())
+        .and_then(|()| parse_batch(args))
+        .and_then(|(steps, budget)| {
+            for (i, step) in steps.iter().enumerate() {
+                let mut verdict = Ok(());
+                if step.tool != "find" || step.find.is_none() {
+                    let mut arguments = step.arguments.clone();
+                    quiet(&step.tool, &mut arguments);
+                    verdict = guard.policy.judge(&json!(step.tool), &arguments);
+                }
+                if step.find.is_some() {
+                    verdict = verdict
+                        .and_then(|()| guard.policy.judge(&json!("get_ui_tree"), &json!({})));
+                }
+                verdict.map_err(|reason| format!("step {}: {reason}", i + 1))?;
+            }
+            Ok((steps, budget))
+        });
+    let (steps, budget) = match checked {
+        Ok(checked) => checked,
+        Err(reason) => {
+            let call = Call {
+                id: client_id.clone(),
+                tool: json!("batch"),
+                arguments: args.clone(),
+                batch: None,
+            };
+            let result = failure(&format!("blocked by ocu-guard: {reason}"));
+            let logged = guard
+                .log
+                .record(&call, "deny", &reason, true, result.clone());
+            let result = match logged {
+                Ok(()) => result,
+                Err(e) => failure(&format!("blocked by ocu-guard: {reason}\n{e:#}")),
+            };
+            return Some((result, Vec::new()));
+        }
+    };
+
+    let start = Instant::now();
+    let session = args["session_id"].as_str().map(str::to_string);
+    let mut run = Run::new(seq, Duration::from_millis(budget), session);
+    let (mut lines, mut images, mut failed) = (Vec::new(), Vec::new(), false);
+    let total = steps.len();
+    for (i, mut step) in steps.into_iter().enumerate() {
+        let (n, left) = (i + 1, total - i);
+        if Instant::now() >= run.deadline {
+            lines.push(format!(
+                "stopped: batch time limit {budget}ms, {left} steps not run"
+            ));
+            failed = true;
+            break;
+        }
+        let cancelled = server.held.iter().any(|e| {
+            matches!(e, Event::Client(Some(line)) if serde_json::from_slice::<Value>(line)
+                .is_ok_and(|m| m["method"] == "notifications/cancelled"
+                    && m["params"]["requestId"] == *client_id))
+        });
+        if cancelled {
+            return None;
+        }
+        if server.held.iter().any(|e| matches!(e, Event::Server(None))) {
+            lines.push(format!("stopped: the server closed, {left} steps not run"));
+            failed = true;
+            break;
+        }
+
+        let tool = step.tool.clone();
+        let takes_session = !(tool.ends_with("start_session")
+            || tool.ends_with("_list")
+            || tool.ends_with("_apps")
+            || tool == "list_sessions"
+            || tool == "permissions");
+        if let (true, Some(session), Some(map)) =
+            (takes_session, &run.session, step.arguments.as_object_mut())
+        {
+            map.entry("session_id").or_insert_with(|| json!(session));
+        }
+        quiet(&tool, &mut step.arguments);
+        let mut meta = json!({ "id": client_id, "step": n });
+        if let Some(find) = &step.find {
+            meta["find"] = json!(find);
+        }
+        if step.timeout_ms != FIND_MS {
+            meta["timeout_ms"] = json!(step.timeout_ms);
+        }
+        if step.gone {
+            meta["gone"] = json!(true);
+        }
+        if step.optional {
+            meta["optional"] = json!(true);
+        }
+
+        let own_id = run.next_id();
+        let sent = Instant::now();
+        let outcome = exec(server, guard, &mut run, &step, own_id, meta);
+        let ms = sent.elapsed().as_millis();
+        match outcome {
+            Outcome::Skipped(reason) => {
+                lines.push(format!("{n} {tool} skipped {ms}ms: {reason}"));
+            }
+            Outcome::Done { mut result, line } => {
+                if let Some(content) = result["content"].as_array() {
+                    images.extend(content.iter().filter(|b| b["type"] == "image").cloned());
+                }
+                let text = text_of(&result);
+                if result["isError"] == true {
+                    let text: String = text.chars().take(ERROR_CHARS).collect();
+                    lines.push(format!("{n} {tool} error {ms}ms: {text}"));
+                    failed = true;
+                    if left > 1 {
+                        lines.push(format!("stopped: {} steps not run", left - 1));
+                    }
+                    break;
+                }
+                let mut report = format!("{n} {tool} ok {ms}ms");
+                if let Some(line) = line {
+                    report.push(' ');
+                    report.push_str(&line);
+                }
+                if !text.is_empty() && !text.starts_with("Done: ") {
+                    report.push('\n');
+                    report.extend(text.chars().take(TEXT_CHARS));
+                    let more = text.chars().count().saturating_sub(TEXT_CHARS);
+                    if more > 0 {
+                        report.push_str(&format!("… ({more} more chars)"));
+                    }
+                }
+                lines.push(report);
+                result.take();
+            }
+        }
+    }
+    lines.push(format!("total {}ms", start.elapsed().as_millis()));
+    let mut content = vec![json!({ "type": "text", "text": lines.join("\n") })];
+    content.extend(images);
+    Some((json!({ "content": content, "isError": failed }), run.open))
+}
+
+struct Logged {
+    step: Step,
+    meta: Value,
     is_error: bool,
     result: Value,
 }
 
 /// The allowed calls of a log, in order.
-fn read_steps(path: &Path) -> Result<Vec<Step>> {
+fn read_steps(path: &Path) -> Result<Vec<Logged>> {
     let text =
         std::fs::read_to_string(path).with_context(|| format!("reading log {}", path.display()))?;
     let mut steps = Vec::new();
@@ -552,9 +1239,25 @@ fn read_steps(path: &Path) -> Result<Vec<Step>> {
         if entry["decision"] != "allow" {
             continue;
         }
-        steps.push(Step {
-            tool: entry["tool"].take(),
-            arguments: entry["arguments"].take(),
+        let meta = entry["batch"].take();
+        let tool = entry["tool"].as_str().unwrap_or("?").to_string();
+        let find = meta["find"].as_str().map(str::to_string);
+        // A selector's own reads: the step that replays it reads again.
+        if tool == "get_ui_tree" && find.is_some() {
+            continue;
+        }
+        steps.push(Logged {
+            step: Step {
+                tool,
+                arguments: entry["arguments"].take(),
+                find,
+                timeout_ms: meta["timeout_ms"]
+                    .as_u64()
+                    .map_or(FIND_MS, |t| t.min(MAX_FIND_MS)),
+                gone: meta["gone"] == true,
+                optional: meta["optional"] == true,
+            },
+            meta,
             is_error: entry["is_error"] == true,
             result: entry["result"].take(),
         });
@@ -591,20 +1294,33 @@ fn request(server: &mut Server, guard: &mut Guard, msg: &Value) -> Result<Value>
         let left = deadline.saturating_duration_since(Instant::now());
         match server.events.recv_timeout(left) {
             Ok(Event::Server(Some(line))) => {
-                let reply: Value = serde_json::from_slice(&guard.server_line(line)?)
-                    .context("the server sent a line that is not JSON")?;
-                if reply.get("method").is_none() && reply["id"] == msg["id"] {
-                    return Ok(reply);
+                let ours = serde_json::from_slice::<Value>(&line)
+                    .is_ok_and(|r| r.get("method").is_none() && r["id"] == msg["id"]);
+                if ours {
+                    return serde_json::from_slice(&guard.server_line(line)?)
+                        .context("parsing the server's reply");
                 }
+                server.held.push_back(Event::Server(Some(line)));
             }
-            Err(RecvTimeoutError::Timeout) => bail!("no reply within {REPLY_TIMEOUT:?}"),
-            _ => bail!("the server closed before replying"),
+            Ok(event @ Event::Client(_)) => server.held.push_back(event),
+            Err(RecvTimeoutError::Timeout) => {
+                // A call that may still run must not overlap a later one.
+                server.child.kill().context("stopping a silent server")?;
+                server.held.push_back(Event::Server(None));
+                bail!(
+                    "no reply within {}s; the server was stopped",
+                    REPLY_TIMEOUT.as_secs()
+                );
+            }
+            Ok(Event::Server(None)) | Err(RecvTimeoutError::Disconnected) => {
+                server.held.push_back(Event::Server(None));
+                bail!("the server closed before replying");
+            }
         }
     }
 }
 
-fn replay(mut guard: Guard, command: &[String], steps: Vec<Step>) -> Result<i32> {
-    let mut server = Server::spawn(command)?;
+fn connect(server: &mut Server, guard: &mut Guard) -> Result<()> {
     let hello = json!({
         "jsonrpc": "2.0",
         "id": 0,
@@ -615,57 +1331,107 @@ fn replay(mut guard: Guard, command: &[String], steps: Vec<Step>) -> Result<i32>
             "clientInfo": { "name": "ocu-guard", "version": env!("CARGO_PKG_VERSION") },
         },
     });
-    let reply = request(&mut server, &mut guard, &hello)?;
+    let reply = request(server, guard, &hello)?;
     if reply.get("result").is_none() {
         bail!("initialize failed: {}", reply["error"]);
     }
     server.send(&line_of(
         &json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
     )?)?;
+    Ok(())
+}
+
+fn run_steps(mut guard: Guard, command: &[String], batch: &Value) -> Result<i32> {
+    let mut server = Server::spawn(command)?;
+    connect(&mut server, &mut guard)?;
+    let (result, open) = run_batch(&mut server, &mut guard, &json!("run"), batch)
+        .context("the run was cancelled")?;
+    println!("{}", text_of(&result));
+    for (i, id) in open.iter().enumerate() {
+        let sent = Instant::now();
+        let ended = send_call(
+            &mut server,
+            &mut guard,
+            Value::Null,
+            json!(format!("cleanup-{i}")),
+            "end_session",
+            json!({ "session_id": id }),
+        );
+        let outcome = if ended["isError"] == true {
+            "error"
+        } else {
+            "ok"
+        };
+        println!(
+            "cleanup end_session {id} {outcome} {}ms",
+            sent.elapsed().as_millis()
+        );
+    }
+    guard.log_unanswered()?;
+    server.close()?;
+    Ok(if guard.log.failed {
+        2
+    } else {
+        i32::from(result["isError"] == true)
+    })
+}
+
+fn replay(mut guard: Guard, command: &[String], steps: Vec<Logged>) -> Result<i32> {
+    let mut server = Server::spawn(command)?;
+    connect(&mut server, &mut guard)?;
+    // A log has no batch budget.
+    let mut run = Run::new(0, Duration::from_secs(365 * 24 * 3600), None);
 
     let mut sessions: HashMap<String, String> = HashMap::new();
     let mut failed = false;
-    for (i, step) in steps.into_iter().enumerate() {
+    for (i, logged) in steps.into_iter().enumerate() {
         let n = i + 1;
-        let tool = step.tool.as_str().unwrap_or("?");
-        let mut arguments = step.arguments;
-        if let Some(new) = arguments["session_id"]
+        let mut step = logged.step;
+        let tool = step.tool.clone();
+        if let Some(new) = step.arguments["session_id"]
             .as_str()
             .and_then(|old| sessions.get(old))
         {
-            arguments["session_id"] = json!(new);
+            step.arguments["session_id"] = json!(new);
         }
-        if let Err(reason) = guard.policy.judge(&step.tool, &arguments) {
-            println!("{n} {tool} denied: {reason}");
-            failed = true;
+        // A find step is the guard's own; its reads are judged as they are sent.
+        if tool != "find" {
+            if let Err(reason) = guard.policy.judge(&json!(tool), &step.arguments) {
+                println!("{n} {tool} denied: {reason}");
+                failed = true;
+            }
         }
         // A denied step still goes through the guard, which blocks and logs it.
-        let msg = json!({
-            "jsonrpc": "2.0",
-            "id": n,
-            "method": "tools/call",
-            "params": { "name": step.tool, "arguments": arguments },
-        });
-        let reply = request(&mut server, &mut guard, &msg)?;
-        let mut result = reply.get("result").cloned().unwrap_or(Value::Null);
-        let is_error = reply.get("result").is_none() || result["isError"] == true;
+        let outcome = exec(
+            &mut server,
+            &mut guard,
+            &mut run,
+            &step,
+            json!(n),
+            logged.meta,
+        );
+        let Outcome::Done { mut result, .. } = outcome else {
+            println!("{n} {tool} skipped");
+            continue;
+        };
+        let is_error = result["isError"] == true;
         if tool.ends_with("start_session") {
-            if let (Some(old), Some(new)) = (session_id(&step.result), session_id(&result)) {
+            if let (Some(old), Some(new)) = (session_id(&logged.result), session_id(&result)) {
                 sessions.insert(old, new);
             }
         }
         hash_images(&mut result);
         let mut line = format!("{n} {tool} {}", if is_error { "error" } else { "ok" });
-        let (now, logged) = (image_hashes(&result), image_hashes(&step.result));
-        if !now.is_empty() || !logged.is_empty() {
-            line.push_str(if now == logged {
+        let (now, was) = (image_hashes(&result), image_hashes(&logged.result));
+        if !now.is_empty() || !was.is_empty() {
+            line.push_str(if now == was {
                 " image sha256 matches"
             } else {
                 " image sha256 differs"
             });
         }
         println!("{line}");
-        failed |= is_error && !step.is_error;
+        failed |= is_error && !logged.is_error;
     }
     server.close()?;
     Ok(i32::from(failed))

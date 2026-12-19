@@ -2,6 +2,7 @@
 //! receives to RECORD.
 //!
 //! fake_mcp RECORD [--session ID] [--fail TOOL] [--quit-on TOOL]
+//!     [--shift N] [--renumber] [--delay MS]
 
 use std::io::{BufRead, Write};
 
@@ -40,6 +41,7 @@ const TOOLS: &[&str] = &[
     "http_server",
     "generate_skill",
     "brand_new_tool",
+    "batch",
 ];
 
 /// base64 of the bytes "fake png bytes".
@@ -53,7 +55,12 @@ fn main() {
             .and_then(|i| args.get(i + 1))
             .map(String::as_str)
     };
+    let number = |flag: &str| option(flag).map_or(0, |n| n.parse().expect("a number"));
     let session = option("--session").unwrap_or("s1");
+    let shift = number("--shift");
+    let renumber = args.iter().any(|a| a == "--renumber");
+    let delay = std::time::Duration::from_millis(number("--delay"));
+    let (mut clicks, mut reads) = (0u64, 0u64);
     let mut record = std::fs::File::options()
         .create(true)
         .append(true)
@@ -79,10 +86,28 @@ fn main() {
             }
             let arguments = &msg["params"]["arguments"];
             let result = match msg["method"].as_str() {
+                Some("initialize") => json!({
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": { "tools": {} },
+                    "serverInfo": { "name": "fake" },
+                    "instructions": "fake server",
+                }),
                 Some("tools/list") => json!({
                     "tools": TOOLS.iter().map(|n| json!({ "name": n })).collect::<Vec<_>>()
                 }),
-                Some("tools/call") => call(tool, arguments, session, option("--fail")),
+                Some("tools/call") => {
+                    std::thread::sleep(delay);
+                    let mut result = call(tool, arguments, session, option("--fail"));
+                    if result["isError"] == false && tool == "click" {
+                        clicks += 1;
+                    }
+                    if result["isError"] == false && tool == "get_ui_tree" {
+                        reads += 1;
+                        let ids = shift + if renumber { clicks * 10 } else { 0 };
+                        result["content"][0]["text"] = json!(tree(ids, clicks, reads));
+                    }
+                    result
+                }
                 _ => json!({}),
             };
             println!(
@@ -93,6 +118,25 @@ fn main() {
     }
 }
 
+/// A calculator window: `ids` is added to every element number, the display
+/// shows `clicks`, and "Late" appears on the third read.
+fn tree(ids: u64, clicks: u64, reads: u64) -> String {
+    let element = |n: u64, text: &str| format!("  [e{}] {text}\n", n + ids);
+    let mut out = format!("[e{ids}] Window \"Calc\"\n");
+    out += &element(1, "ScrollArea desc=\"Edit field\"");
+    out += "target:0x0\nselector:(null)\n";
+    out += &element(2, &format!("StaticText \"\u{200E}{clicks}\u{200E}\""));
+    out += &element(3, "Button desc=\"7\"");
+    out += &element(4, "Button desc=\"Equals\"");
+    out += &element(5, "Button \"Clear\"");
+    out += &element(6, "Button \"Clear\"");
+    out += &element(8, "Button desc=\"77\"");
+    if reads >= 3 {
+        out += &element(7, "Button \"Late\"");
+    }
+    out + "[root] AXWindow\n"
+}
+
 fn call(tool: &str, arguments: &Value, session: &str, fail: Option<&str>) -> Value {
     let stale = arguments["session_id"]
         .as_str()
@@ -100,8 +144,23 @@ fn call(tool: &str, arguments: &Value, session: &str, fail: Option<&str>) -> Val
     if stale || fail == Some(tool) {
         return json!({ "content": [{ "type": "text", "text": "Error: failed" }], "isError": true });
     }
+    // The real server acknowledges an action with "Done: <tool>."
+    let acts = [
+        "click",
+        "move_mouse",
+        "drag",
+        "scroll",
+        "type_text",
+        "press_key",
+        "set_value",
+        "element_action",
+        "choose_file",
+        "wait",
+    ];
     let text = if tool.ends_with("start_session") {
         json!({ "session_id": session }).to_string()
+    } else if acts.contains(&tool) {
+        format!("Done: {tool}.")
     } else {
         format!("{tool} {arguments}")
     };
