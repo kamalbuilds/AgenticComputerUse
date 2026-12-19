@@ -4,7 +4,7 @@ A policy-enforcing, logging MCP proxy for `opencomputeruse mcp`. The MCP client 
 
 - A blocked call never reaches the server. The client gets a tool result with `isError: true` and the text `blocked by ocu-guard: <reason>`.
 - `tools/list` shows only the tools the policy allows. A tool added by a later server version stays hidden and blocked until the policy names it.
-- Every allowed and blocked call is written to a JSONL log, with screenshots stored as SHA-256 hashes.
+- Every call is written to a JSONL log before the server gets it, and again with its result. Screenshots are stored as SHA-256 hashes.
 - A log can be replayed against a fresh server under the same policy.
 
 ## Commands
@@ -28,7 +28,7 @@ ocu-guard --version
 
 `batch` is a tool ocu-guard adds to `tools/list`. One call runs up to 50 desktop steps in order and returns one line per step with its milliseconds, so a task costs one model turn instead of one per action. The `initialize` instructions tell the model how to use it.
 
-A step is a tool's own arguments plus `tool`. `session_id` comes from the batch or from an earlier `start_session` step, and action steps default to `screenshot: false`.
+A step is a tool's own arguments plus `tool`, given as `click` or with the prefix an MCP client shows, `mcp__<server>__click`; the policy judges the bare name. `session_id` comes from the batch or from an earlier `start_session` step, and action steps default to `screenshot: false`.
 
 | Step form | What it does |
 |---|---|
@@ -37,10 +37,17 @@ A step is a tool's own arguments plus `tool`. `session_id` comes from the batch 
 | `{"find": "StaticText \"8\""}` | Waits until a line matches and returns the matching lines. |
 | `{"find": "Saving", "gone": true}` | Waits until nothing matches. |
 | `{"tool": "click", "find": "Not now", "optional": true}` | Skips the step when nothing matches. |
+| `{"tool": "start_session", "app": "TextEdit", "keep_open": true}` | Starts a session that leaves the app open when it ends (macOS). |
 
-`find` is an element's exact name, `desc` or value, or else any text from one tree line, ignoring case. When several elements match, the step stops with their lines instead of picking one. `timeout_ms` on a step sets how long `find` keeps reading the tree.
+`find` is an element's exact name, `desc` or value, or else any text from one tree line, ignoring case. An element's frame counts only when `find` spells it out, as in `"Clear" @(64,133`, which tells two equal buttons apart. When several elements match, the step stops with their lines instead of picking one. `timeout_ms` on a step sets how long `find` keeps reading the tree.
 
-The policy judges every step before the first one runs, so a batch with one blocked step does nothing at all. Each call the batch then makes, tree reads included, is judged again on its final arguments and logged with the batch id and step number. The text given to `find` stays in ocu-guard: the server receives an element id. A batch stops at its first failed step.
+The policy judges every step before the first one runs, so a batch with one blocked step does nothing at all. Each call the batch then makes, tree reads included, is judged again on its final arguments and logged with the batch id and step number. The text given to `find` stays in ocu-guard: the server receives an element id. A batch stops at its first failed step. It also stops, without acting again, when the client cancels it or the client's process ends, even in the middle of a wait.
+
+A session quits the app it launched. With `keep_open`, ocu-guard first opens the app in the background, so the session joins a running app and the app stays open after `end_session`, after the runner exits and after the client disconnects. The step takes an app name or bundle id, under the same app rules, and fails if the session did not join that app.
+
+```sh
+ocu-guard run '[{"tool":"start_session","app":"TextEdit","keep_open":true}]'
+```
 
 Worked example, `7 + 1` in Calculator from the shell:
 
@@ -138,7 +145,14 @@ One JSON object per line:
 
 A call a batch made also has `"batch": {"id": 7, "step": 2, "find": "Equals"}`, and a waiting step is logged as the tool `find`.
 
-A blocked call is written at once with `"decision": "deny"`. An allowed call is written when the server answers, so the entry carries the result.
+| `decision` | Written |
+|---|---|
+| `sent` | Before an allowed call goes to the server. A call whose `sent` entry cannot be written is not made. |
+| `allow` | When the server answers, with the result. |
+| `deny` | When the policy blocks a call or a batch. |
+| `stopped` | When a step ends before its call, such as a `find` with no single match or a skipped `optional` step, and when a batch is cancelled, loses its client or server, or reaches its time limit. |
+
+`replay` re-sends the `allow` entries.
 
 ## Use it from an MCP client
 

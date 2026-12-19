@@ -2,7 +2,8 @@
 //! receives to RECORD.
 //!
 //! fake_mcp RECORD [--session ID] [--fail TOOL] [--quit-on TOOL]
-//!     [--shift N] [--renumber] [--delay MS]
+//!     [--shift N] [--renumber] [--delay MS] [--frames] [--orphan]
+//!     [--attached-if FILE] [--rows N]
 
 use std::io::{BufRead, Write};
 
@@ -59,6 +60,7 @@ fn main() {
     let session = option("--session").unwrap_or("s1");
     let shift = number("--shift");
     let renumber = args.iter().any(|a| a == "--renumber");
+    let frames = args.iter().any(|a| a == "--frames");
     let delay = std::time::Duration::from_millis(number("--delay"));
     let (mut clicks, mut reads) = (0u64, 0u64);
     let mut record = std::fs::File::options()
@@ -82,6 +84,15 @@ fn main() {
             let Some(id) = msg.get("id") else { continue };
             let tool = msg["params"]["name"].as_str().unwrap_or_default();
             if option("--quit-on") == Some(tool) {
+                // A child that outlives the server and holds its pipes open.
+                if args.iter().any(|a| a == "--orphan") {
+                    #[allow(clippy::zombie_processes)]
+                    std::process::Command::new("sleep")
+                        .arg("8")
+                        .stderr(std::process::Stdio::null())
+                        .spawn()
+                        .expect("start sleep");
+                }
                 std::process::exit(7);
             }
             let arguments = &msg["params"]["arguments"];
@@ -104,7 +115,21 @@ fn main() {
                     if result["isError"] == false && tool == "get_ui_tree" {
                         reads += 1;
                         let ids = shift + if renumber { clicks * 10 } else { 0 };
-                        result["content"][0]["text"] = json!(tree(ids, clicks, reads));
+                        let cut = ["max_nodes", "max_depth"]
+                            .iter()
+                            .find_map(|key| arguments[key].as_u64());
+                        let most = cut.unwrap_or(1500);
+                        let text = tree(ids, clicks, reads, frames, most);
+                        let rows = (0..number("--rows"))
+                            .map(|n| format!("  [e{}] Row \"row {n}\"\n", n + 1000));
+                        result["content"][0]["text"] = json!(text + &rows.collect::<String>());
+                    }
+                    // The real server says when a session joined a running app.
+                    let attached =
+                        option("--attached-if").is_some_and(|f| std::path::Path::new(f).exists());
+                    if attached && tool == "start_session" {
+                        let text = json!({ "session_id": session, "session": { "details": { "attached": "already running" } } });
+                        result["content"][0]["text"] = json!(text.to_string());
                     }
                     result
                 }
@@ -119,9 +144,21 @@ fn main() {
 }
 
 /// A calculator window: `ids` is added to every element number, the display
-/// shows `clicks`, and "Late" appears on the third read.
-fn tree(ids: u64, clicks: u64, reads: u64) -> String {
-    let element = |n: u64, text: &str| format!("  [e{}] {text}\n", n + ids);
+/// shows `clicks`, and "Late" appears on the third read. Elements from number
+/// `most` on are left out, standing in for max_nodes and max_depth.
+fn tree(ids: u64, clicks: u64, reads: u64, frames: bool, most: u64) -> String {
+    let element = |n: u64, text: &str| {
+        let frame = if frames {
+            format!(" @(10,{n}0 5x5) actions=press")
+        } else {
+            String::new()
+        };
+        if n < most {
+            format!("  [e{}] {text}{frame}\n", n + ids)
+        } else {
+            String::new()
+        }
+    };
     let mut out = format!("[e{ids}] Window \"Calc\"\n");
     out += &element(1, "ScrollArea desc=\"Edit field\"");
     out += "target:0x0\nselector:(null)\n";

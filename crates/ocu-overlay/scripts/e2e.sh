@@ -62,8 +62,8 @@ for id in 2 3 4; do
         fail "call $id was not blocked"
 done
 [ "$(jq -s '[.[] | select(.decision=="deny")] | length' deny.jsonl)" = 3 ] || fail "expected three deny lines"
-# Every call that reaches the server is logged "allow", answered or not.
-[ "$(jq -s '[.[] | select(.decision=="allow")] | length' deny.jsonl)" = 0 ] || fail "a call reached the server"
+# Every call is logged "sent" before it goes to the server.
+[ "$(jq -s '[.[] | select(.decision=="sent" or .decision=="allow")] | length' deny.jsonl)" = 0 ] || fail "a call reached the server"
 jq -e -s 'any(.[]; .tool=="batch" and (.reason | startswith("step 2: ")))' deny.jsonl >/dev/null ||
     fail "the batch was not blocked at step 2"
 jq -c '{tool,decision,reason}' deny.jsonl
@@ -115,7 +115,7 @@ if [ -z "$session" ]; then
     if grep -qi permission reply2.json; then echo "PERMISSION-BLOCKED"; fi
     exit 0
 fi
-echo "screenshot sha256: $(jq -r 'select(.tool=="screenshot") | .result.content[] | select(.type=="image") | .data.sha256' session.jsonl)"
+echo "screenshot sha256: $(jq -r 'select(.tool=="screenshot" and .decision=="allow") | .result.content[] | select(.type=="image") | .data.sha256' session.jsonl)"
 
 echo "== 5. replay"
 status=0

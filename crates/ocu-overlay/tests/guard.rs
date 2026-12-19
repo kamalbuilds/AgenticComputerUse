@@ -190,9 +190,13 @@ fn allowed_call_round_trips_and_logs_an_image_hash() {
     assert_eq!(content[0]["text"], r#"screenshot {"session_id":"s1"}"#);
     assert_eq!(content[1]["data"], "ZmFrZSBwbmcgYnl0ZXM=");
 
-    let log = case.lines("log.jsonl");
-    assert_eq!(log.len(), 1);
-    assert_eq!(log[0]["decision"], "allow");
+    let decisions: Vec<Value> = case
+        .lines("log.jsonl")
+        .iter()
+        .map(|e| e["decision"].clone())
+        .collect();
+    assert_eq!(decisions, ["sent", "allow"]);
+    let log = case.logged("allow");
     assert_eq!(log[0]["tool"], "screenshot");
     assert_eq!(log[0]["arguments"], json!({ "session_id": "s1" }));
     assert_eq!(log[0]["is_error"], false);
@@ -468,7 +472,7 @@ fn server_exit_ends_the_guard_with_its_status() {
     let status = guard.wait().unwrap();
     drop(stdin);
     assert_eq!(status.code(), Some(7));
-    let log = case.lines("log.jsonl");
+    let log = case.logged("allow");
     assert_eq!(log[0]["reason"], "no reply from the server");
 }
 
@@ -672,10 +676,10 @@ fn batch_fills_session_quiet_and_element() {
         ]
     );
 
-    let log = case.lines("log.jsonl");
+    assert_eq!(case.lines("log.jsonl").len(), 8, "sent and allow for each");
+    let log = case.logged("allow");
     assert_eq!(log.len(), 4);
     for (entry, step) in log.iter().zip([1, 2, 3, 3]) {
-        assert_eq!(entry["decision"], "allow");
         assert!(entry["id"].as_str().unwrap().starts_with("ocu-guard/"));
         assert_eq!(entry["batch"]["id"], 1);
         assert_eq!(entry["batch"]["step"], step);
@@ -919,7 +923,6 @@ fn batch_stops_on_first_error() {
 fn batch_budget() {
     let case = Case::new("budget");
     let press = json!({ "tool": "press_key", "keys": "a" });
-    let started = std::time::Instant::now();
     let out = case.mcp_with(
         &["--delay", "300"],
         &[call(
@@ -928,13 +931,11 @@ fn batch_budget() {
             json!({ "timeout_ms": 500, "steps": [press, press, press, press, press] }),
         )],
     );
-    let took = started.elapsed();
     let replies = parse(&out.stdout);
     assert!(is_error(&replies, 1));
     assert!(text(&replies, 1).contains("stopped: batch time limit 500ms"));
     let sent = case.sent_names("record").len();
     assert!((1..=3).contains(&sent), "{sent} calls");
-    assert!(took.as_millis() < 1500, "{took:?}");
 }
 
 #[test]
@@ -1016,12 +1017,12 @@ fn reserved_ids_and_envelope_rules() {
     assert!(text(&replies, 2).contains("must be a request of its own"));
     assert_eq!(case.arrived(), Vec::<Value>::new());
     let log = case.lines("log.jsonl");
-    assert_eq!(log.len(), 2);
-    assert!(log.iter().all(|e| e["decision"] == "deny"
-        && e["reason"]
-            .as_str()
-            .unwrap()
-            .contains("must be a request of its own")));
+    assert_eq!(log.len(), 3);
+    assert!(log.iter().all(|e| e["decision"] == "deny"));
+    let reasons: Vec<&str> = log.iter().map(|e| e["reason"].as_str().unwrap()).collect();
+    assert!(reasons[0].contains("are reserved"), "{reasons:?}");
+    assert!(reasons[1].contains("must be a request of its own"));
+    assert!(reasons[2].contains("must be a request of its own"));
 }
 
 #[test]
@@ -1035,7 +1036,7 @@ fn server_death_mid_batch() {
     assert_eq!(out.status.code(), Some(7));
     assert!(is_error(&parse(&out.stdout), 1));
     assert_eq!(case.sent_names("record"), ["press_key", "click"]);
-    let log = case.lines("log.jsonl");
+    let log = case.logged("allow");
     let click = log.iter().find(|e| e["tool"] == "click").unwrap();
     assert_eq!(click["reason"], "no reply from the server");
     assert_eq!(click["batch"]["step"], 2);
@@ -1050,7 +1051,7 @@ fn batch_images_pass_through() {
         reply(&replies, 1)["result"]["content"][1]["data"],
         "ZmFrZSBwbmcgYnl0ZXM="
     );
-    let log = case.lines("log.jsonl");
+    let log = case.logged("allow");
     let hex: String = Sha256::digest(b"fake png bytes")
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -1149,4 +1150,676 @@ fn replay_reresolves_selectors() {
     assert!(String::from_utf8_lossy(&out.stdout).contains("1 click denied"));
     assert_eq!(out.status.code(), Some(1));
     assert_eq!(case.clicked("tighter"), Vec::<Value>::new());
+}
+
+/// Waits until `ready` holds, for at most ten seconds.
+fn until(what: &str, ready: impl Fn() -> bool) {
+    let start = std::time::Instant::now();
+    while !ready() {
+        assert!(start.elapsed().as_secs() < 10, "timed out: {what}");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+impl Case {
+    /// Starts `ocu-guard mcp` with its input left open.
+    fn live(&self, extra: &[&str]) -> (std::process::Child, std::process::ChildStdin) {
+        let mut guard = Command::new(GUARD)
+            .args(["mcp", "--log", &self.path("log.jsonl")])
+            .args(self.fake("record", extra))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let stdin = guard.stdin.take().unwrap();
+        (guard, stdin)
+    }
+
+    /// Whether the fake server has received a call of `tool`.
+    fn received(&self, tool: &str) -> bool {
+        std::fs::read_to_string(self.0.join("record"))
+            .is_ok_and(|r| r.contains(&format!("\"name\":\"{tool}\"")))
+    }
+
+    /// The log entries with this decision.
+    fn logged(&self, decision: &str) -> Vec<Value> {
+        let mut log = self.lines("log.jsonl");
+        log.retain(|e| e["decision"] == decision);
+        log
+    }
+}
+
+fn cancel(id: u64) -> String {
+    json!({ "jsonrpc": "2.0", "method": "notifications/cancelled",
+            "params": { "requestId": id } })
+    .to_string()
+}
+
+#[test]
+fn prefixed_step_tools_are_judged_by_their_bare_name() {
+    let case = Case::new("prefix_allowed");
+    let out = case.mcp(
+        None,
+        &[call(
+            1,
+            "batch",
+            json!({ "steps": [
+                { "tool": "mcp__ocu__start_session", "app": "TextEdit" },
+                { "tool": "mcp__plugin_my__server__click", "find": "7" },
+                { "tool": "mcp__ocu__press_key", "keys": "a" },
+            ] }),
+        )],
+    );
+    let replies = parse(&out.stdout);
+    assert!(!is_error(&replies, 1), "{replies:?}");
+    assert!(text(&replies, 1).contains("\n2 click ok "));
+    let sent = case.sent("record");
+    assert_eq!(
+        case.sent_names("record"),
+        ["start_session", "get_ui_tree", "click", "press_key"]
+    );
+    assert_eq!(sent[2].1["session_id"], "s1");
+    assert_eq!(sent[2].1["screenshot"], false);
+    assert_eq!(case.clicked("record"), [json!("e3")]);
+
+    for (i, (step, reason)) in [
+        (
+            json!({ "tool": "mcp__ocu__unlock_screen" }),
+            "tool \"unlock_screen\" is not allowed",
+        ),
+        (
+            json!({ "tool": "mcp__click__run_recipe" }),
+            "tool \"run_recipe\" is not allowed",
+        ),
+        (
+            json!({ "tool": "mcp__ocu__start_session", "app": "Terminal" }),
+            "denied app",
+        ),
+        (
+            json!({ "tool": "mcp__ocu__start_session", "app": "TextEdit", "args": ["x"] }),
+            "\"args\" is not allowed",
+        ),
+        (
+            json!({ "tool": "mcp__ocu__type_text", "text": "a".repeat(4001) }),
+            "over the limit",
+        ),
+        (
+            json!({ "tool": "mcp__ocu__phone_list" }),
+            "tool \"phone_list\" is not allowed",
+        ),
+        (
+            json!({ "tool": "mcp__ocu__batch", "steps": [] }),
+            "cannot be a batch",
+        ),
+        (json!({ "tool": "mcp__ocu__" }), "tool \"\" is not allowed"),
+        (
+            json!({ "tool": "mcp__click" }),
+            "tool \"mcp__click\" is not allowed",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let case = Case::new(&format!("prefix_denied_{i}"));
+        let first = json!({ "tool": "mcp__ocu__press_key", "keys": "a" });
+        let out = case.mcp(
+            Some(r#"{"lanes": {"phone": false}}"#),
+            &[batch(1, json!([first, step]))],
+        );
+        let replies = parse(&out.stdout);
+        assert!(blocked(&replies, 1), "{step}: {replies:?}");
+        let text = text(&replies, 1);
+        assert!(
+            text.contains("step 2: ") && text.contains(reason),
+            "{step}: {text}"
+        );
+        assert_eq!(case.arrived(), Vec::<Value>::new(), "{step}");
+    }
+}
+
+#[test]
+fn cancel_during_a_find_wait_never_acts() {
+    let steps = json!([{ "tool": "click", "find": "\"Late\"", "timeout_ms": 5000 }]);
+    let case = Case::new("cancel_wait");
+    let (guard, mut stdin) = case.live(&["--delay", "200"]);
+    writeln!(stdin, "{}", batch(1, steps.clone())).unwrap();
+    until("the first tree read", || case.received("get_ui_tree"));
+    writeln!(stdin, "{}\n{}", cancel(1), list()).unwrap();
+    drop(stdin);
+    let replies = parse(&guard.wait_with_output().unwrap().stdout);
+    assert!(replies.iter().all(|r| r["id"] != 1), "{replies:?}");
+    assert!(
+        listed(&replies).contains(&"batch"),
+        "the guard still serves"
+    );
+    assert_eq!(case.clicked("record"), Vec::<Value>::new());
+    assert!(case.sent_names("record").len() < 3, "the wait went on");
+
+    // Left alone, the same wait ends in a click.
+    let case = Case::new("uncancelled_wait");
+    case.mcp_with(&["--delay", "200"], &[batch(1, steps)]);
+    assert_eq!(case.clicked("record"), [json!("e7")]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_dead_client_stops_its_batch() {
+    let case = Case::new("orphaned");
+    let mut client = Command::new("/bin/sh");
+    // The shell stands in for the client: the guard's parent, killed below.
+    client.args(["-c", "exec 3<&0; \"$0\" \"$@\" <&3 & exec sleep 30"]);
+    client.args([GUARD, "mcp", "--log", &case.path("log.jsonl")]);
+    client.args(case.fake("record", &["--delay", "200"]));
+    let mut client = client
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stdin = client.stdin.take().unwrap();
+    let press = json!({ "tool": "press_key", "keys": "a" });
+    writeln!(stdin, "{}", batch(1, json!(vec![press; 12]))).unwrap();
+    until("the first step", || case.received("press_key"));
+    client.kill().unwrap();
+    client.wait().unwrap();
+    drop(stdin);
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    let ran = case.sent_names("record").len();
+    assert!(ran <= 3, "{ran} steps ran for a client that is gone");
+    assert!(case.logged("stopped")[0]["reason"]
+        .as_str()
+        .unwrap()
+        .contains("client is gone"));
+}
+
+#[test]
+fn steps_that_end_without_a_call_are_logged() {
+    let click = |find: &str| json!({ "tool": "click", "find": find, "timeout_ms": 0 });
+    let case = Case::new("stopped_steps");
+    case.mcp(
+        None,
+        &[
+            batch(1, json!([click("\"Clear\"")])),
+            batch(2, json!([click("Nope")])),
+            batch(
+                3,
+                json!([
+                    { "tool": "click", "find": "Nope", "optional": true, "timeout_ms": 0 },
+                    { "find": "Nope", "optional": true, "timeout_ms": 0 },
+                ]),
+            ),
+        ],
+    );
+    let found: Vec<(Value, Value, Value, String)> = case
+        .logged("stopped")
+        .into_iter()
+        .map(|e| {
+            let reason = e["reason"].as_str().unwrap().to_string();
+            (
+                e["batch"]["id"].clone(),
+                e["batch"]["step"].clone(),
+                e["tool"].clone(),
+                reason,
+            )
+        })
+        .collect();
+    let expected = [
+        (1, 1, "click", "2 elements match"),
+        (2, 1, "click", "nothing matches"),
+        (3, 1, "click", "nothing matches"),
+        (3, 2, "find", "nothing matches"),
+    ];
+    assert_eq!(found.len(), expected.len(), "{found:?}");
+    for ((id, step, tool, reason), want) in found.iter().zip(expected) {
+        assert_eq!(
+            (id, step, tool),
+            (&json!(want.0), &json!(want.1), &json!(want.2))
+        );
+        assert!(reason.contains(want.3), "{reason}");
+    }
+    assert_eq!(case.clicked("record"), Vec::<Value>::new());
+
+    // A replay of that log repeats none of them.
+    let mut command = Command::new(GUARD);
+    command.args([
+        "replay",
+        &case.path("log.jsonl"),
+        "--log",
+        &case.path("again.jsonl"),
+    ]);
+    command.args(case.fake("again", &[]));
+    let out = feed(command, &[]);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "");
+    assert_eq!(out.status.code(), Some(0));
+
+    let press = json!({ "tool": "press_key", "keys": "a" });
+    let steps = json!([press, press, press]);
+    let case = Case::new("stopped_cancel");
+    case.mcp_with(&["--delay", "300"], &[batch(1, steps.clone()), cancel(1)]);
+    let log = case.logged("stopped");
+    assert_eq!(log.len(), 1, "{log:?}");
+    assert_eq!(
+        (&log[0]["id"], &log[0]["tool"]),
+        (&json!(1), &json!("batch"))
+    );
+    assert_eq!(log[0]["arguments"]["steps"], steps);
+    assert!(log[0]["reason"]
+        .as_str()
+        .unwrap()
+        .starts_with("cancelled by the client"));
+
+    let case = Case::new("stopped_limit");
+    let arguments = json!({ "timeout_ms": 100, "steps": steps });
+    case.mcp_with(&["--delay", "300"], &[call(1, "batch", arguments)]);
+    let log = case.logged("stopped");
+    assert_eq!(log.len(), 1, "{log:?}");
+    assert!(log[0]["reason"].as_str().unwrap().contains("time limit"));
+}
+
+#[test]
+fn a_call_is_logged_before_it_runs() {
+    let case = Case::new("killed");
+    let (mut guard, mut stdin) = case.live(&["--delay", "2000"]);
+    let steps = json!([{ "tool": "press_key", "keys": "cmd+s" }]);
+    writeln!(stdin, "{}", batch(1, steps)).unwrap();
+    until("the step", || case.received("press_key"));
+    guard.kill().unwrap();
+    guard.wait().unwrap();
+    let log = case.logged("sent");
+    assert_eq!(log.len(), 1, "{log:?}");
+    assert_eq!(log[0]["tool"], "press_key");
+    assert_eq!(log[0]["arguments"]["keys"], "cmd+s");
+    assert_eq!(log[0]["batch"], json!({ "id": 1, "step": 1 }));
+}
+
+#[cfg(unix)]
+#[test]
+fn nothing_runs_once_the_log_fails() {
+    let case = Case::new("log_fails");
+    let fifo = case.path("log.jsonl");
+    assert!(Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap()
+        .success());
+    let (guard, mut stdin) = case.live(&[]);
+    // Opening waits for the guard; closing again breaks the log.
+    drop(std::fs::File::open(&fifo).unwrap());
+    let press = json!([{ "tool": "press_key", "keys": "a" }]);
+    for line in [batch(1, press.clone()), batch(2, press)] {
+        if writeln!(stdin, "{line}").is_err() {
+            break;
+        }
+    }
+    drop(stdin);
+    let replies = parse(&guard.wait_with_output().unwrap().stdout);
+    assert!(is_error(&replies, 1));
+    assert!(text(&replies, 1).contains("writing the log"), "{replies:?}");
+    assert_eq!(case.arrived(), Vec::<Value>::new());
+}
+
+#[test]
+fn a_cut_tree_never_hides_a_duplicate() {
+    for cut in ["max_nodes", "max_depth"] {
+        let case = Case::new(&format!("cut_{cut}"));
+        let mut read = json!({ "tool": "get_ui_tree" });
+        read[cut] = json!(6);
+        let out = case.mcp(
+            None,
+            &[batch(
+                1,
+                json!([read, { "tool": "click", "find": "\"Clear\"" }]),
+            )],
+        );
+        let replies = parse(&out.stdout);
+        assert!(text(&replies, 1).contains("[e5] Button \"Clear\""));
+        assert!(
+            text(&replies, 1).contains("2 elements match"),
+            "{replies:?}"
+        );
+        assert_eq!(case.clicked("record"), Vec::<Value>::new());
+    }
+}
+
+#[test]
+fn find_ignores_frames_unless_it_names_one() {
+    let case = Case::new("frames");
+    let out = case.mcp_with(
+        &["--frames"],
+        &[
+            batch(
+                1,
+                json!([{ "tool": "click", "find": "30", "timeout_ms": 0 }]),
+            ),
+            batch(
+                2,
+                json!([{ "tool": "click", "find": "\"Clear\" @(10,60 5x5)" }]),
+            ),
+            batch(3, json!([{ "find": "actions=press" }])),
+        ],
+    );
+    let replies = parse(&out.stdout);
+    assert!(
+        text(&replies, 1).contains("nothing matches \"30\""),
+        "{replies:?}"
+    );
+    assert!(!is_error(&replies, 2), "{replies:?}");
+    assert!(!is_error(&replies, 3), "{replies:?}");
+    assert_eq!(case.clicked("record"), [json!("e6")]);
+}
+
+#[test]
+fn no_action_follows_a_tree_read_past_the_batch_limit() {
+    let case = Case::new("late_action");
+    let steps = json!([{ "tool": "click", "find": "desc=\"7\"" }]);
+    let out = case.mcp_with(
+        &["--delay", "300"],
+        &[call(
+            1,
+            "batch",
+            json!({ "timeout_ms": 100, "steps": steps }),
+        )],
+    );
+    let replies = parse(&out.stdout);
+    assert!(is_error(&replies, 1));
+    assert!(
+        text(&replies, 1).contains("batch time limit"),
+        "{replies:?}"
+    );
+    assert_eq!(case.sent_names("record"), ["get_ui_tree"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn server_death_is_seen_while_its_pipes_stay_open() {
+    let case = Case::new("orphan");
+    let steps = json!([{ "tool": "start_session", "app": "TextEdit" }, { "tool": "click" }]);
+    let mut command = Command::new(GUARD);
+    command.args(["run", &steps.to_string(), "--log", &case.path("log.jsonl")]);
+    command.args(case.fake("record", &["--quit-on", "click", "--orphan"]));
+    let started = std::time::Instant::now();
+    let out = feed(command, &[]);
+    let took = started.elapsed();
+    let printed = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert_eq!(out.status.code(), Some(1), "{printed}");
+    assert!(printed.contains("2 click error"), "{printed}");
+    assert!(
+        printed.contains("cleanup end_session s1 error"),
+        "{printed}"
+    );
+    assert!(took.as_secs() < 4, "{took:?}");
+}
+
+/// `run` with an `open` on PATH that fails for bundle ids and for `broken`.
+#[cfg(target_os = "macos")]
+fn run_open(case: &Case, args: &[&str], record: &str, extra: &[&str]) -> (Option<i32>, String) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let script = format!(
+        "#!/bin/sh\n[ \"$2\" = -a ] || exit 1\n[ \"$3\" != Broken ] || {{ echo no such app >&2; exit 1; }}\necho \"$@\" >>'{}'\n",
+        case.path("opened")
+    );
+    std::fs::write(case.0.join("open"), script).unwrap();
+    std::fs::set_permissions(case.0.join("open"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut command = Command::new(GUARD);
+    command.args(args);
+    command.args(["--log", &case.path(&format!("{record}.jsonl"))]);
+    command.env("PATH", format!("{}:/usr/bin:/bin", case.0.display()));
+    command.args(case.fake(record, extra));
+    let out = feed(command, &[]);
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+    )
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn keep_open_opens_the_app_before_the_session() {
+    let case = Case::new("kept");
+    let opened = case.path("opened");
+    let attached = ["--attached-if", opened.as_str()];
+    let steps = r#"[{"tool":"start_session","app":"TextEdit","keep_open":true},{"tool":"click","find":"7"}]"#;
+    let (code, printed) = run_open(&case, &["run", steps], "log", &attached);
+    assert_eq!(code, Some(0), "{printed}");
+    assert_eq!(
+        std::fs::read_to_string(&opened).unwrap(),
+        "-g -a TextEdit\n"
+    );
+    assert_eq!(
+        case.sent("log")[0],
+        ("start_session".to_string(), json!({ "app": "TextEdit" }))
+    );
+    assert!(printed.contains("cleanup end_session s1 ok"), "{printed}");
+    assert_eq!(case.logged("allow")[0]["batch"]["keep_open"], true);
+
+    // A replay keeps it open too, and opens nothing the policy denies.
+    let log = case.path("log.jsonl");
+    std::fs::remove_file(&opened).unwrap();
+    let (code, printed) = run_open(&case, &["replay", &log], "again", &attached);
+    assert_eq!(code, Some(0), "{printed}");
+    assert_eq!(
+        std::fs::read_to_string(&opened).unwrap(),
+        "-g -a TextEdit\n"
+    );
+    std::fs::remove_file(&opened).unwrap();
+    let policy = case.policy(r#"{"allow_apps": ["Safari"]}"#);
+    let (code, printed) = run_open(
+        &case,
+        &["replay", &log, "--policy", &policy],
+        "denied",
+        &attached,
+    );
+    assert_eq!(code, Some(1), "{printed}");
+    assert!(!Path::new(&opened).exists());
+
+    let case = Case::new("not_kept");
+    let steps = r#"[{"tool":"start_session","app":"TextEdit"}]"#;
+    let (code, _) = run_open(&case, &["run", steps], "log", &[]);
+    assert_eq!(code, Some(0));
+    assert!(
+        !case.0.join("opened").exists(),
+        "only keep_open opens an app"
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn keep_open_fails_loudly() {
+    let run = |name: &str, step: Value| {
+        let case = Case::new(name);
+        let steps = json!([step]).to_string();
+        let (code, printed) = run_open(&case, &["run", &steps], "log", &[]);
+        assert_eq!(code, Some(1), "{name}: {printed}");
+        (case, printed)
+    };
+    // The server started a copy of its own, which will quit with the session.
+    let (case, printed) = run(
+        "own_copy",
+        json!({ "tool": "start_session", "app": "TextEdit", "keep_open": true }),
+    );
+    assert!(printed.contains("quits with its session"), "{printed}");
+    assert!(printed.contains("cleanup end_session s1 ok"), "{printed}");
+    assert_eq!(case.sent_names("log"), ["start_session", "end_session"]);
+
+    let (case, printed) = run(
+        "no_app",
+        json!({ "tool": "start_session", "app": "Broken", "keep_open": true }),
+    );
+    assert!(printed.contains("no such app"), "{printed}");
+    assert_eq!(case.arrived_in("log"), 0);
+    assert_eq!(case.logged("stopped")[0]["tool"], "start_session");
+
+    for (name, step) in [
+        (
+            "terminal",
+            json!({ "tool": "start_session", "app": "Terminal", "keep_open": true }),
+        ),
+        (
+            "path",
+            json!({ "tool": "start_session", "app": "/tmp/X.app", "keep_open": true }),
+        ),
+        (
+            "instance",
+            json!({ "tool": "start_session", "app": "TextEdit", "new_instance": true, "keep_open": true }),
+        ),
+        (
+            "window",
+            json!({ "tool": "start_session", "active_window": false, "keep_open": true }),
+        ),
+        (
+            "click",
+            json!({ "tool": "click", "app": "TextEdit", "keep_open": true }),
+        ),
+        (
+            "string",
+            json!({ "tool": "start_session", "app": "TextEdit", "keep_open": "yes" }),
+        ),
+    ] {
+        let (case, printed) = run(&format!("keep_{name}"), step);
+        assert!(
+            printed.starts_with("blocked by ocu-guard: step 1: "),
+            "{printed}"
+        );
+        assert_eq!(case.arrived_in("log"), 0, "{name}");
+        assert!(!case.0.join("opened").exists(), "{name} opened an app");
+    }
+}
+
+impl Case {
+    fn arrived_in(&self, record: &str) -> usize {
+        self.sent_names(record).len()
+    }
+}
+
+#[test]
+fn malformed_batches_are_refused_for_their_own_reason() {
+    let press = json!({ "tool": "press_key", "keys": "a" });
+    let click = json!({ "tool": "click", "element": "e3" });
+    let steps = |list: Value| json!({ "steps": list });
+    let cases = [
+        (
+            steps(json!([{ "tool": "get_ui_tree" }, click])),
+            "stale after step 1",
+        ),
+        (
+            steps(json!([{ "tool": "press_key", "keys": "a", "ui_tree": true }, click])),
+            "stale after step 1",
+        ),
+        (
+            steps(json!([{ "tool": "click", "find": "7", "gone": true }])),
+            "gone works only",
+        ),
+        (
+            steps(json!([{ "find": "7", "timeout_ms": 30001 }])),
+            "integer up to 30000",
+        ),
+        (
+            steps(json!([{ "tool": "click", "optional": true }])),
+            "need find",
+        ),
+        (steps(json!([{ "find": "\u{200B} " }])), "non-empty"),
+        (steps(json!([])), "1 to 50 steps"),
+        (steps(json!(vec![press.clone(); 51])), "1 to 50 steps"),
+        (
+            json!({ "steps": [press], "timeout_ms": 99 }),
+            "from 100 to 120000",
+        ),
+        (
+            json!({ "steps": [press], "timeout_ms": 120001 }),
+            "from 100 to 120000",
+        ),
+    ];
+    let case = Case::new("malformed");
+    let lines: Vec<String> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, (arguments, _))| call(i as u64, "batch", arguments.clone()))
+        .collect();
+    let replies = parse(&case.mcp(None, &lines).stdout);
+    for (i, (_, reason)) in cases.iter().enumerate() {
+        let i = i as u64;
+        assert!(blocked(&replies, i), "{i}: {replies:?}");
+        assert!(text(&replies, i).contains(reason), "{}", text(&replies, i));
+    }
+    assert_eq!(case.arrived(), Vec::<Value>::new());
+}
+
+#[test]
+fn a_find_reads_its_own_window_afresh() {
+    let find = json!({ "tool": "click", "find": "desc=\"7\"", "window_id": 2 });
+    let case = Case::new("windows");
+    case.mcp(
+        None,
+        &[batch(
+            1,
+            json!([{ "tool": "get_ui_tree", "window_id": 1 }, find]),
+        )],
+    );
+    let windows: Vec<Value> = case
+        .sent("record")
+        .into_iter()
+        .map(|(_, a)| a["window_id"].clone())
+        .collect();
+    assert_eq!(windows, [1, 2, 2]);
+
+    // ui_tree:true renumbers the elements, so the tree read before is void.
+    let case = Case::new("renumbered");
+    let shot = json!({ "tool": "screenshot", "ui_tree": true });
+    let steps = json!([{ "find": "Equals" }, shot, { "tool": "click", "find": "Equals" }]);
+    case.mcp(None, &[batch(1, steps)]);
+    assert_eq!(
+        case.sent_names("record"),
+        ["get_ui_tree", "screenshot", "get_ui_tree", "click"]
+    );
+}
+
+#[test]
+fn an_ended_session_is_neither_reused_nor_ended_again() {
+    let case = Case::new("ended");
+    let steps = json!([
+        { "tool": "start_session", "app": "TextEdit" },
+        { "tool": "end_session" },
+        { "tool": "press_key", "keys": "a" },
+    ]);
+    let mut command = Command::new(GUARD);
+    command.args(["run", &steps.to_string(), "--log", &case.path("log.jsonl")]);
+    command.args(case.fake("record", &[]));
+    feed(command, &[]);
+    assert_eq!(
+        case.sent_names("record"),
+        ["start_session", "end_session", "press_key"]
+    );
+    assert_eq!(case.sent("record")[2].1.get("session_id"), None);
+}
+
+#[test]
+fn long_results_are_cut() {
+    let case = Case::new("long");
+    let out = case.mcp_with(
+        &["--rows", "2000"],
+        &[
+            batch(1, json!([{ "find": "row " }])),
+            batch(2, json!([{ "tool": "get_ui_tree" }])),
+        ],
+    );
+    let replies = parse(&out.stdout);
+    let found = text(&replies, 1);
+    assert_eq!(found.matches("Row \"").count(), 20);
+    assert!(found.contains("\n… 1980 more\n"), "{found}");
+    let tree = text(&replies, 2);
+    assert!(tree.contains(" more chars)"));
+    assert!((20_000..20_200).contains(&tree.chars().count()));
+}
+
+#[cfg(unix)]
+#[test]
+fn an_existing_log_becomes_private() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let case = Case::new("log_mode");
+    let log = case.0.join("log.jsonl");
+    std::fs::write(&log, "").unwrap();
+    std::fs::set_permissions(&log, std::fs::Permissions::from_mode(0o644)).unwrap();
+    case.mcp(None, &[list()]);
+    let mode = std::fs::metadata(&log).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
 }

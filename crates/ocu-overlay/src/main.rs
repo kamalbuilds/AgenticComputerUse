@@ -32,6 +32,8 @@ CMD defaults to `opencomputeruse mcp`.";
 
 /// How long a server may stay silent once its input is closed.
 const CLOSE_GRACE: Duration = Duration::from_secs(30);
+/// How long an exited server's output must stay silent to count as over.
+const EXIT_QUIET: Duration = Duration::from_millis(500);
 /// How long one request of the guard's own may take.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -39,6 +41,8 @@ const MAX_STEPS: usize = 50;
 const BATCH_MS: u64 = 120_000;
 const FIND_MS: u64 = 2_000;
 const MAX_FIND_MS: u64 = 30_000;
+/// How long `open` may take to launch an app.
+const OPEN_TIMEOUT: Duration = Duration::from_secs(30);
 const POLL_GAP: Duration = Duration::from_millis(50);
 const FIND_LINES: usize = 20;
 const TEXT_CHARS: usize = 20_000;
@@ -58,7 +62,7 @@ const QUIET: &[&str] = &[
     "wait",
 ];
 
-const BATCH_TOOL: &str = r#"{"name":"batch","description":"Run up to 50 desktop steps in order in one call and get one short line per step with its milliseconds. A step is a tool's own arguments plus \"tool\". session_id comes from the batch or from an earlier start_session step. Action steps default to screenshot:false. \"find\" picks the element for click, set_value or element_action from a fresh accessibility tree: text equal to a name, desc or value (e.g. Equals), else any text from one tree line (e.g. Button desc=\"7\"), case-insensitive. A step with \"find\" and no \"tool\" waits until it appears (or, with gone:true, disappears) and returns the matching lines. Several matches is an error, never a guess. The batch stops at the first failed step; with optional:true a step whose find never matches is skipped instead.","inputSchema":{"type":"object","required":["steps"],"properties":{"session_id":{"type":"string","description":"Filled into every step that takes a session and has none."},"timeout_ms":{"type":"integer","minimum":100,"maximum":120000,"default":120000,"description":"Budget for the whole batch; no step or tree read starts after it."},"steps":{"type":"array","minItems":1,"maxItems":50,"items":{"type":"object","additionalProperties":true,"properties":{"tool":{"type":"string","description":"Any listed tool except batch. Omit it for a wait/read step."},"find":{"type":"string","description":"Text equal to an element's name, desc or value, or a piece of one tree line without its [eN] prefix, e.g. Button desc=\"Equals\"."},"timeout_ms":{"type":"integer","minimum":0,"maximum":30000,"default":2000,"description":"How long find keeps re-reading the tree."},"gone":{"type":"boolean","default":false,"description":"Find-only step: wait until nothing matches."},"optional":{"type":"boolean","default":false,"description":"With find: skip the step instead of failing when nothing matches."}}}}}}}"#;
+const BATCH_TOOL: &str = r#"{"name":"batch","description":"Run up to 50 desktop steps in order in one call and get one short line per step with its milliseconds. A step is a tool's own arguments plus \"tool\". session_id comes from the batch or from an earlier start_session step. Action steps default to screenshot:false. \"find\" picks the element for click, set_value or element_action from a fresh accessibility tree: text equal to a name, desc or value (e.g. Equals), else any text from one tree line (e.g. Button desc=\"7\"), case-insensitive. A step with \"find\" and no \"tool\" waits until it appears (or, with gone:true, disappears) and returns the matching lines. Several matches is an error, never a guess. The batch stops at the first failed step; with optional:true a step whose find never matches is skipped instead.","inputSchema":{"type":"object","required":["steps"],"properties":{"session_id":{"type":"string","description":"Filled into every step that takes a session and has none."},"timeout_ms":{"type":"integer","minimum":100,"maximum":120000,"default":120000,"description":"Budget for the whole batch; no step or tree read starts after it."},"steps":{"type":"array","minItems":1,"maxItems":50,"items":{"type":"object","additionalProperties":true,"properties":{"tool":{"type":"string","description":"Any listed tool except batch. Omit it for a wait/read step."},"find":{"type":"string","description":"Text equal to an element's name, desc or value, or a piece of one tree line without its [eN] prefix, e.g. Button desc=\"Equals\"."},"timeout_ms":{"type":"integer","minimum":0,"maximum":30000,"default":2000,"description":"How long find keeps re-reading the tree."},"gone":{"type":"boolean","default":false,"description":"Find-only step: wait until nothing matches."},"optional":{"type":"boolean","default":false,"description":"With find: skip the step instead of failing when nothing matches."},"keep_open":{"type":"boolean","default":false,"description":"start_session step, macOS: leave the app open when the session ends."}}}}}}}"#;
 
 const GUARD_INSTRUCTIONS: &str = "ocu-guard: only the listed tools work, and a policy judges and logs every call. Use batch: one call runs up to 50 steps in order and returns one line per step with its milliseconds. A step is a tool's arguments plus \"tool\"; session_id comes from the batch or an earlier start_session step; actions default to screenshot:false. Target elements with find or element ids, never x/y coordinates: a coordinate click costs about 300 ms more. find takes an element's name, desc or value (Equals), or text from one tree line (Button desc=\"7\"). Ids read before a batch are void once it uses find. Put text into fields with set_value; type_text sends one key at a time. Send several keys in one press_key, separated by spaces. Do not ask for screenshots unless the task needs pixels. End a batch with a find-only step to read the result; it waits, and takes gone:true or optional:true.";
 
@@ -328,10 +332,20 @@ impl Guard {
         };
         let id = msg.get("id");
         if self.step.is_none() && id.is_some_and(reserved) {
+            let reason = "request ids starting with ocu-guard/ are reserved";
+            if method == "tools/call" {
+                let call = Call {
+                    id: json!(id),
+                    tool: msg["params"]["name"].clone(),
+                    arguments: msg["params"]["arguments"].clone(),
+                    batch: None,
+                };
+                self.log.record(&call, "deny", reason, true, Value::Null)?;
+            }
             replies.push(json!({
                 "jsonrpc": "2.0",
                 "id": id,
-                "error": { "code": -32600, "message": "request ids starting with ocu-guard/ are reserved" },
+                "error": { "code": -32600, "message": reason },
             }));
             return Ok(false);
         }
@@ -361,6 +375,10 @@ impl Guard {
                 }
                 return Ok(false);
             }
+            // Logged before it is sent: a call the guard does not live to see
+            // answered, or cannot log, never runs unrecorded.
+            self.log
+                .record(&judged, "sent", "allowed by policy", false, Value::Null)?;
             call = Some(judged);
         }
         if let Some(id) = id {
@@ -513,6 +531,9 @@ struct Server {
     sender: Sender<Event>,
     /// Lines that arrived while the guard waited for its own reply.
     held: VecDeque<Event>,
+    /// The process that started the guard: the client.
+    #[cfg(unix)]
+    parent: u32,
 }
 
 impl Server {
@@ -540,7 +561,34 @@ impl Server {
             events,
             sender,
             held: VecDeque::new(),
+            #[cfg(unix)]
+            parent: std::os::unix::process::parent_id(),
         })
+    }
+
+    fn closed(&self) -> bool {
+        self.held.iter().any(|e| matches!(e, Event::Server(None)))
+    }
+
+    /// Why the client no longer wants the batch it sent as `id`, if so.
+    fn abandoned(&self, id: &Value) -> Option<&'static str> {
+        let cancelled = self.held.iter().any(|e| {
+            matches!(e, Event::Client(Some(line)) if serde_json::from_slice::<Value>(line)
+                .is_ok_and(|m| m["method"] == "notifications/cancelled"
+                    && m["params"]["requestId"] == *id))
+        });
+        if cancelled {
+            return Some("cancelled by the client");
+        }
+        // Closed input alone is a client with no more requests, still owed
+        // its replies; one that also lost its process is gone.
+        #[cfg(unix)]
+        if self.held.iter().any(|e| matches!(e, Event::Client(None)))
+            && std::os::unix::process::parent_id() != self.parent
+        {
+            return Some("the client is gone");
+        }
+        None
     }
 
     fn send(&mut self, line: &[u8]) -> std::io::Result<()> {
@@ -644,8 +692,7 @@ fn proxy(mut guard: Guard, command: &[String]) -> Result<i32> {
             Ok(Event::Server(None)) | Err(RecvTimeoutError::Disconnected) => break,
             Err(RecvTimeoutError::Timeout) => {
                 // Something the server started may hold its stdout open.
-                let exited = server.child.try_wait()?.is_some()
-                    && heard.elapsed() > Duration::from_millis(500);
+                let exited = server.child.try_wait()?.is_some() && heard.elapsed() > EXIT_QUIET;
                 if exited || (server.stdin.is_none() && heard.elapsed() > CLOSE_GRACE) {
                     break;
                 }
@@ -665,6 +712,16 @@ struct Step {
     timeout_ms: u64,
     gone: bool,
     optional: bool,
+    /// Open the app first, so that the session joins it and leaves it open.
+    keep_open: bool,
+}
+
+/// A tool's own name, from the `mcp__<server>__<tool>` a client shows.
+fn bare(tool: String) -> String {
+    match tool.strip_prefix("mcp__").and_then(|t| t.rsplit_once("__")) {
+        Some((_, name)) => name.to_string(),
+        None => tool,
+    }
 }
 
 fn parse_batch(args: &Value) -> Result<(Vec<Step>, u64), String> {
@@ -692,13 +749,14 @@ fn parse_batch(args: &Value) -> Result<(Vec<Step>, u64), String> {
             .clone();
         let tool = match arguments.shift_remove("tool") {
             None => None,
-            Some(Value::String(tool)) => Some(tool),
+            Some(Value::String(tool)) => Some(bare(tool)),
             Some(_) => return Err(err("tool is not a string")),
         };
         let find = arguments.shift_remove("find");
         let timeout = arguments.shift_remove("timeout_ms");
         let gone = arguments.shift_remove("gone");
         let optional = arguments.shift_remove("optional");
+        let keep_open = arguments.shift_remove("keep_open");
         if tool.is_none() && find.is_none() {
             return Err(err("needs a tool or a find"));
         }
@@ -736,9 +794,21 @@ fn parse_batch(args: &Value) -> Result<(Vec<Step>, u64), String> {
         let flag = |value: Option<Value>| match value {
             None => Ok(false),
             Some(Value::Bool(b)) => Ok(b),
-            Some(_) => Err(err("gone and optional are booleans")),
+            Some(_) => Err(err("gone, optional and keep_open are booleans")),
         };
-        let (gone, optional) = (flag(gone)?, flag(optional)?);
+        let (gone, optional, keep_open) = (flag(gone)?, flag(optional)?, flag(keep_open)?);
+        let opens = ["new_instance", "active_window", "args", "env", "cwd"]
+            .iter()
+            .all(|key| !arguments.contains_key(*key))
+            && arguments.get("app").is_some_and(Value::is_string);
+        if keep_open && !(cfg!(target_os = "macos") && opens) {
+            return Err(err(
+                "keep_open needs macOS and an app, without new_instance, active_window, args, env or cwd",
+            ));
+        }
+        if keep_open && tool.as_deref() != Some("start_session") {
+            return Err(err("keep_open works only with start_session"));
+        }
         if let (Some(element), Some(k)) = (arguments.get("element"), read_at) {
             return Err(err(&format!(
                 "element {element} is stale after step {k} reads the tree; use find"
@@ -757,6 +827,7 @@ fn parse_batch(args: &Value) -> Result<(Vec<Step>, u64), String> {
             timeout_ms,
             gone,
             optional,
+            keep_open,
         });
     }
     Ok((steps, budget))
@@ -783,8 +854,20 @@ fn norm(s: &str) -> String {
         .to_string()
 }
 
+/// A line's text without its frame, whose digits would match any number.
+fn unframed(body: &str) -> String {
+    let quoted = body.rfind('"').map_or(0, |i| i + 1);
+    let Some(start) = body[quoted..].find(" @(").map(|i| quoted + i) else {
+        return body.to_string();
+    };
+    let end = body[start..]
+        .find(')')
+        .map_or(body.len(), |i| start + i + 1);
+    format!("{}{}", &body[..start], &body[end..])
+}
+
 /// The element lines whose name, value or desc equal `find`, else those that
-/// contain it.
+/// contain it. Frames count only for a `find` that spells one out.
 fn matches<'a>(tree: &'a str, find: &str) -> Vec<&'a str> {
     let find = norm(find);
     // The printer's own escaping of names.
@@ -796,7 +879,9 @@ fn matches<'a>(tree: &'a str, find: &str) -> Vec<&'a str> {
     let having = |text: &str| -> Vec<&'a str> {
         lines
             .iter()
-            .filter(|(_, body)| body.contains(text))
+            .filter(|(_, body)| {
+                body.contains(text) && (text.contains("@(") || unframed(body).contains(text))
+            })
             .map(|(line, _)| *line)
             .collect()
     };
@@ -846,6 +931,8 @@ enum Outcome {
         line: Option<String>,
     },
     Skipped(String),
+    /// The client gave the batch up, and why.
+    Abandoned(&'static str),
 }
 
 fn reserved(id: &Value) -> bool {
@@ -858,6 +945,40 @@ fn failure(text: &str) -> Value {
 
 fn text_of(result: &Value) -> &str {
     result["content"][0]["text"].as_str().unwrap_or_default()
+}
+
+/// Opens an app in the background. A session on a running app leaves it open.
+fn open_app(app: &str) -> Result<()> {
+    let mut error = String::new();
+    for by in ["-b", "-a"] {
+        let mut child = Command::new("open")
+            .args(["-g", by, app])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .context("running open")?;
+        let deadline = Instant::now() + OPEN_TIMEOUT;
+        let status = loop {
+            if let Some(status) = child.try_wait()? {
+                break status;
+            }
+            if Instant::now() > deadline {
+                child.kill()?;
+                child.wait()?;
+                bail!("{app} did not open within {}s", OPEN_TIMEOUT.as_secs());
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        if status.success() {
+            return Ok(());
+        }
+        error.clear();
+        if let Some(mut stderr) = child.stderr.take() {
+            stderr.read_to_string(&mut error)?;
+        }
+    }
+    bail!("could not open {app}: {}", error.trim())
 }
 
 fn tree_key(arguments: &Value) -> Value {
@@ -910,6 +1031,20 @@ fn exec(
     let tool = step.tool.as_str();
     let mut arguments = step.arguments.clone();
     let mut line = None;
+    // Logs a step that ends before its own call is sent.
+    let stopped = |guard: &mut Guard, reason: &str| {
+        let call = Call {
+            id: own_id.clone(),
+            tool: json!(tool),
+            arguments: step.arguments.clone(),
+            batch: Some(meta.clone()),
+        };
+        guard
+            .log
+            .record(&call, "stopped", reason, true, Value::Null)
+            .err()
+            .map(|e| failure(&format!("{reason}\n{e:#}")))
+    };
     if let Some(find) = &step.find {
         let mut scope = json!({});
         for key in ["session_id", "window_id"] {
@@ -949,6 +1084,9 @@ fn exec(
                     text
                 }
             };
+            if let Some(reason) = server.abandoned(&meta["id"]) {
+                return Outcome::Abandoned(reason);
+            }
             let hits = matches(&text, find);
             if find_only {
                 if hits.is_empty() == step.gone {
@@ -978,7 +1116,10 @@ fn exec(
                 format!("nothing matches \"{find}\"")
             };
             if step.optional {
-                return Outcome::Skipped(reason);
+                return match stopped(guard, &reason) {
+                    Some(result) => Outcome::Done { result, line },
+                    None => Outcome::Skipped(reason),
+                };
             }
             let mut reason = format!("{reason} after {}ms", step.timeout_ms);
             if !step.gone {
@@ -1016,10 +1157,16 @@ fn exec(
             }
             return Outcome::Done { result, line };
         }
+        let found = found.and_then(|lines| {
+            if Instant::now() >= run.deadline {
+                return Err(format!("batch time limit reached before the {tool}"));
+            }
+            Ok(lines)
+        });
         match found {
             Err(e) => {
                 return Outcome::Done {
-                    result: failure(&e),
+                    result: stopped(guard, &e).unwrap_or_else(|| failure(&e)),
                     line,
                 }
             }
@@ -1029,6 +1176,15 @@ fn exec(
             (line.as_deref().and_then(element), arguments.as_object_mut())
         {
             map.insert("element".into(), json!(id));
+        }
+    }
+    // Judged here too: a replay sends denied steps on to be blocked.
+    let keep_open = step.keep_open && guard.policy.judge(&json!(tool), &arguments).is_ok();
+    if let (true, Some(app)) = (keep_open, arguments["app"].as_str()) {
+        if let Err(e) = open_app(app) {
+            let e = format!("{e:#}");
+            let result = stopped(guard, &e).unwrap_or_else(|| failure(&e));
+            return Outcome::Done { result, line };
         }
     }
     let keeps_tree = arguments["ui_tree"] != true
@@ -1045,14 +1201,23 @@ fn exec(
     if !keeps_tree {
         run.tree = None;
     }
-    let result = send_call(server, guard, meta, own_id, tool, arguments.clone());
+    let mut result = send_call(server, guard, meta, own_id, tool, arguments.clone());
     if result["isError"] != true {
         if tool == "get_ui_tree" {
-            run.tree = Some((tree_key(&arguments), text_of(&result).to_string()));
+            // A cut tree could hide a second match from a later find.
+            let whole = ["max_nodes", "max_depth"]
+                .iter()
+                .all(|key| arguments.get(key).is_none());
+            run.tree = whole.then(|| (tree_key(&arguments), text_of(&result).to_string()));
         } else if tool.ends_with("start_session") {
             if let Some(id) = session_id(&result) {
                 run.open.push(id.clone());
                 run.session = Some(id);
+            }
+            let attached = serde_json::from_str::<Value>(text_of(&result))
+                .is_ok_and(|out| out.pointer("/session/details/attached").is_some());
+            if keep_open && !attached {
+                result = failure("keep_open failed: the server started its own copy of the app, which quits with its session");
             }
         } else if tool == "end_session" {
             if let Some(id) = arguments["session_id"].as_str() {
@@ -1126,26 +1291,22 @@ fn run_batch(
     let mut run = Run::new(seq, Duration::from_millis(budget), session);
     let (mut lines, mut images, mut failed) = (Vec::new(), Vec::new(), false);
     let total = steps.len();
+    // Why steps were left unrun, when no step's own log entry says so.
+    let mut cut = None;
+    let mut abandoned = false;
     for (i, mut step) in steps.into_iter().enumerate() {
         let (n, left) = (i + 1, total - i);
         if Instant::now() >= run.deadline {
-            lines.push(format!(
-                "stopped: batch time limit {budget}ms, {left} steps not run"
-            ));
-            failed = true;
+            cut = Some(format!("batch time limit {budget}ms, {left} steps not run"));
             break;
         }
-        let cancelled = server.held.iter().any(|e| {
-            matches!(e, Event::Client(Some(line)) if serde_json::from_slice::<Value>(line)
-                .is_ok_and(|m| m["method"] == "notifications/cancelled"
-                    && m["params"]["requestId"] == *client_id))
-        });
-        if cancelled {
-            return None;
+        if let Some(reason) = server.abandoned(client_id) {
+            cut = Some(format!("{reason}, {left} steps not run"));
+            abandoned = true;
+            break;
         }
-        if server.held.iter().any(|e| matches!(e, Event::Server(None))) {
-            lines.push(format!("stopped: the server closed, {left} steps not run"));
-            failed = true;
+        if server.closed() {
+            cut = Some(format!("the server closed, {left} steps not run"));
             break;
         }
 
@@ -1174,12 +1335,20 @@ fn run_batch(
         if step.optional {
             meta["optional"] = json!(true);
         }
+        if step.keep_open {
+            meta["keep_open"] = json!(true);
+        }
 
         let own_id = run.next_id();
         let sent = Instant::now();
         let outcome = exec(server, guard, &mut run, &step, own_id, meta);
         let ms = sent.elapsed().as_millis();
         match outcome {
+            Outcome::Abandoned(reason) => {
+                cut = Some(format!("{reason}, {left} steps not run"));
+                abandoned = true;
+                break;
+            }
             Outcome::Skipped(reason) => {
                 lines.push(format!("{n} {tool} skipped {ms}ms: {reason}"));
             }
@@ -1214,6 +1383,25 @@ fn run_batch(
                 result.take();
             }
         }
+    }
+    if let Some(reason) = cut {
+        let call = Call {
+            id: client_id.clone(),
+            tool: json!("batch"),
+            arguments: args.clone(),
+            batch: None,
+        };
+        let logged = guard
+            .log
+            .record(&call, "stopped", &reason, true, Value::Null);
+        if abandoned {
+            return None;
+        }
+        lines.push(format!("stopped: {reason}"));
+        if let Err(e) = logged {
+            lines.push(format!("{e:#}"));
+        }
+        failed = true;
     }
     lines.push(format!("total {}ms", start.elapsed().as_millis()));
     let mut content = vec![json!({ "type": "text", "text": lines.join("\n") })];
@@ -1256,6 +1444,7 @@ fn read_steps(path: &Path) -> Result<Vec<Logged>> {
                     .map_or(FIND_MS, |t| t.min(MAX_FIND_MS)),
                 gone: meta["gone"] == true,
                 optional: meta["optional"] == true,
+                keep_open: meta["keep_open"] == true,
             },
             meta,
             is_error: entry["is_error"] == true,
@@ -1290,9 +1479,10 @@ fn request(server: &mut Server, guard: &mut Guard, msg: &Value) -> Result<Value>
     }
     server.send(&forward.context("nothing to send")?)?;
     let deadline = Instant::now() + REPLY_TIMEOUT;
+    let mut heard = Instant::now();
     loop {
-        let left = deadline.saturating_duration_since(Instant::now());
-        match server.events.recv_timeout(left) {
+        let event = server.events.recv_timeout(Duration::from_millis(100));
+        match event {
             Ok(Event::Server(Some(line))) => {
                 let ours = serde_json::from_slice::<Value>(&line)
                     .is_ok_and(|r| r.get("method").is_none() && r["id"] == msg["id"]);
@@ -1303,6 +1493,14 @@ fn request(server: &mut Server, guard: &mut Guard, msg: &Value) -> Result<Value>
                 server.held.push_back(Event::Server(Some(line)));
             }
             Ok(event @ Event::Client(_)) => server.held.push_back(event),
+            Err(RecvTimeoutError::Timeout) if Instant::now() < deadline => {
+                // Something the server started may hold its stdout open.
+                if server.child.try_wait()?.is_some() && heard.elapsed() > EXIT_QUIET {
+                    server.held.push_back(Event::Server(None));
+                    bail!("the server closed before replying");
+                }
+                continue;
+            }
             Err(RecvTimeoutError::Timeout) => {
                 // A call that may still run must not overlap a later one.
                 server.child.kill().context("stopping a silent server")?;
@@ -1317,6 +1515,7 @@ fn request(server: &mut Server, guard: &mut Guard, msg: &Value) -> Result<Value>
                 bail!("the server closed before replying");
             }
         }
+        heard = Instant::now();
     }
 }
 
