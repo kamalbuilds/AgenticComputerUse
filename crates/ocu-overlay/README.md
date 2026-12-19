@@ -57,6 +57,25 @@ A goal made of command lines runs with no model. A goal in plain words goes to t
 
 A target is an id from the digest (`e9`), a name in quotes, or a role and a name (`button "7"`). A `?` before a line skips it when the target is absent. When several elements share a name, an action takes the one that can be pressed and a read takes the other.
 
+### The planner model
+
+The agent keeps warm `claude` processes (Haiku, no tools, no settings, no project context) that write the command lines. Each task starts on a process with no earlier transcript, and a long task moves to a clean one with a fresh brief. `claude` is found on `PATH` and uses its own sign-in.
+
+| `OCU_PLANNER_FORMAT` | The model writes | Steps run |
+|---|---|---|
+| `lines` (default) | Command lines | Each as soon as it is written |
+| `batch-json` | One `{"steps":[...]}` object of batch steps | Once the object is complete |
+
+Both formats go through the same target check, policy, confirm and log, and give the same receipts. The agent reads the variable when it starts.
+
+The log gets one `turn` entry per model turn, with the stage times in `stages_ns` and the tokens in `usage` (`input`, `cache_read`, `cache_creation`, `output`). `usage_partial` marks a reply that was stopped early, whose count covers its start.
+
+The live test runs `ocu-guard do "7 plus 1 in Calculator"` ten times against the real model, with a stand-in engine:
+
+```sh
+TANDEM_LIVE_MODEL=1 cargo test -p ocu-overlay --test loop live_ -- --nocapture
+```
+
 Each line runs as soon as it is complete. Its target is found again in a fresh tree first: an element that is missing, ambiguous, renamed or of another role is refused and gets no input. The first line that fails ends that reply, and the model gets the failure with what changed. A task ends as stuck after 6 turns or 120 s.
 
 ### Receipts

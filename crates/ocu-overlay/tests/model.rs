@@ -131,6 +131,7 @@ mod replay {
         assert_eq!(
             drain(&first),
             [
+                used(2, 0, 715, 6),
                 says("click \"7\""),
                 says("\nclick \"add\"\nclick \"1"),
                 says("\"\nclick \"equals\""),
@@ -143,6 +144,7 @@ mod replay {
         assert_eq!(
             drain(&second),
             [
+                used(2, 715, 139, 4),
                 says("click \"AC"),
                 says("\""),
                 used(2, 715, 139, 7),
@@ -158,6 +160,7 @@ mod replay {
         assert_eq!(
             drain(&turn),
             [
+                used(2, 0, 711, 8),
                 says("click \"7\"\nclick \"7"),
                 says("\"\nclick \"7\"\nclick"),
                 used(2, 0, 711, 16),
@@ -499,7 +502,8 @@ fn live_s1b_tokens_per_turn() {
                 events.push(event);
             }
             let done = start.elapsed().as_millis();
-            let Some(u) = events.iter().find_map(|e| match e {
+            // The last count is the whole turn's.
+            let Some(u) = events.iter().rev().find_map(|e| match e {
                 TurnEvent::Usage(u) => Some(*u),
                 _ => None,
             }) else {

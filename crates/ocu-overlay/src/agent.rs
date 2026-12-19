@@ -15,14 +15,14 @@ use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender, TryRecvError};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Context as _, Result};
 use ocu_overlay::digest::{Context, Table};
-use ocu_overlay::grammar::{Check, Compiled, Line, LineStream};
-use ocu_overlay::model::{TurnEvent, Usage};
+use ocu_overlay::grammar::{compile, Check, Compiled, Line, LineStream};
+use ocu_overlay::model::{self, Pool, TurnEvent, Usage};
 use ocu_overlay::policy::{self, Policy, Verdict};
 use ocu_overlay::risk;
 use serde_json::{json, Value};
@@ -32,10 +32,9 @@ use super::{
     Guard, Log, Outcome, Run, Server, Step, FIND_MS, OPEN_TIMEOUT, POLL_GAP,
 };
 
-/// The planner's system prompt, fixed per release; whoever builds the
-/// planner passes it in.
-#[allow(dead_code)]
+/// The planner's system prompts, fixed per release.
 pub const PROMPT: &str = include_str!("prompt.txt");
+pub const PROMPT_JSON: &str = include_str!("prompt-json.txt");
 
 const MAX_TURNS: u32 = 6;
 const BUDGET: Duration = Duration::from_secs(120);
@@ -46,6 +45,8 @@ const CONFIRM_WAIT: Duration = Duration::from_secs(20);
 const PAUSE_MAX: Duration = Duration::from_secs(60);
 /// The context the next turn may not be added to.
 const CONTEXT_TOKENS: u64 = 3_000;
+/// How long a finished reply has to report its token counts.
+const USAGE_WAIT: Duration = Duration::from_secs(2);
 const STEPS_PER_PROCESS: usize = 10;
 const HISTORY: usize = 12;
 /// Unused resume tokens kept.
@@ -67,6 +68,64 @@ pub trait Planner: Send {
     fn turn(&mut self, user: &str) -> Receiver<TurnEvent>;
     /// Stops a running turn and gives the next one a process with no history.
     fn reset(&mut self);
+}
+
+/// The warm claude pool as the loop's planner.
+pub struct Warm {
+    pool: Pool,
+    /// The process whose transcript is no longer empty.
+    used: Option<u32>,
+}
+
+impl Warm {
+    pub fn new(pool: Pool) -> Self {
+        Self { pool, used: None }
+    }
+}
+
+impl Planner for Warm {
+    fn turn(&mut self, user: &str) -> Receiver<TurnEvent> {
+        let turn = self.pool.turn(user);
+        self.used = turn.pid();
+        turn.events
+    }
+
+    fn reset(&mut self) {
+        // A process that failed is gone already, and one that never took a
+        // turn is as clean as the spare: swapping either wastes a warm one.
+        let used = self.used.take();
+        if used.is_some() && used == self.pool.pids().active {
+            self.pool.swap();
+        }
+    }
+}
+
+/// What the planner model writes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Format {
+    /// Tandem lines, each run as soon as it is written.
+    #[default]
+    Lines,
+    /// One `{"steps":[...]}` object of batch steps, run when it is complete.
+    BatchJson,
+}
+
+impl Format {
+    /// From `OCU_PLANNER_FORMAT`.
+    pub fn parse(value: Option<&str>) -> Result<Self> {
+        match value {
+            None | Some("" | "lines") => Ok(Format::Lines),
+            Some("batch-json") => Ok(Format::BatchJson),
+            Some(other) => bail!("OCU_PLANNER_FORMAT is lines or batch-json, not \"{other}\""),
+        }
+    }
+
+    pub fn prompt(self) -> &'static str {
+        match self {
+            Format::Lines => PROMPT,
+            Format::BatchJson => PROMPT_JSON,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -383,20 +442,22 @@ struct Source {
     queue: VecDeque<(Result<Line, String>, String)>,
     events: Option<Receiver<TurnEvent>>,
     stream: LineStream,
+    format: Format,
     text: String,
-    usage: Usage,
+    usage: Option<Usage>,
     /// The model finished its reply.
     complete: bool,
 }
 
 impl Source {
-    fn of(events: Receiver<TurnEvent>) -> Self {
+    fn of(events: Receiver<TurnEvent>, format: Format) -> Self {
         Self {
             queue: VecDeque::new(),
             events: Some(events),
             stream: LineStream::default(),
+            format,
             text: String::new(),
-            usage: Usage::default(),
+            usage: None,
             complete: false,
         }
     }
@@ -406,8 +467,9 @@ impl Source {
             queue: lines.into_iter().map(|(l, t)| (Ok(l), t)).collect(),
             events: None,
             stream: LineStream::default(),
+            format: Format::Lines,
             text: String::new(),
-            usage: Usage::default(),
+            usage: None,
             complete: true,
         }
     }
@@ -432,13 +494,20 @@ impl Source {
         match event {
             TurnEvent::Text(text) => {
                 self.text.push_str(&text);
-                let lines = self.stream.feed(&text);
-                self.push(lines);
+                if self.format == Format::Lines {
+                    let lines = self.stream.feed(&text);
+                    self.push(lines);
+                }
             }
-            TurnEvent::Usage(usage) => self.usage = usage,
+            TurnEvent::Usage(usage) => self.usage = Some(usage),
             TurnEvent::Done { cut } => {
-                let lines = self.stream.finish(cut);
-                self.push(lines);
+                match self.format {
+                    Format::Lines => {
+                        let lines = self.stream.finish(cut);
+                        self.push(lines);
+                    }
+                    Format::BatchJson => self.queue.extend(batch(&self.text, cut)),
+                }
                 self.complete = true;
                 self.events = None;
             }
@@ -450,18 +519,230 @@ impl Source {
         Ok(())
     }
 
-    /// Takes what already arrived, without waiting.
-    fn drain(&mut self) {
+    /// Takes what arrives within `wait`, until the turn ends.
+    fn drain(&mut self, wait: Duration) {
+        let deadline = Instant::now() + wait;
         while let Some(events) = &self.events {
-            match events.try_recv() {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match events.recv_timeout(left) {
                 Ok(event) => {
                     // The turn is over either way.
                     let _ = self.take(event);
                 }
-                Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
+                Err(_) => break,
             }
         }
     }
+}
+
+/// A batch-json reply as the lines it stands for, so its steps meet the same
+/// checks. Like a reply in lines, it ends at its first bad step.
+fn batch(reply: &str, cut: bool) -> Vec<(Result<Line, String>, String)> {
+    let bad = |why: String| (Err(why), String::new());
+    if cut {
+        return vec![bad("the JSON reply was cut short".into())];
+    }
+    // Whatever surrounds the object, such as a code fence, is not part of it.
+    let object = reply.find('{').and_then(|at| {
+        serde_json::Deserializer::from_str(&reply[at..])
+            .into_iter::<Value>()
+            .next()?
+            .ok()
+    });
+    let Some(steps) = object.as_ref().and_then(|o| o["steps"].as_array()) else {
+        return vec![bad("reply with one JSON object {\"steps\":[...]}".into())];
+    };
+    let mut out = Vec::new();
+    for (i, step) in steps.iter().enumerate() {
+        let number = i + 1;
+        match batch_step(step) {
+            Ok((compiled, raw)) => out.push((Ok(Line { number, compiled }), raw)),
+            Err(why) => {
+                out.push(bad(format!("line {number}: {why}")));
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// One batch step as the compiled line and its text. Strings are compiled as
+/// placeholders, so no quote inside one can end it.
+fn batch_step(step: &Value) -> Result<(Compiled, String), String> {
+    let map = step.as_object().ok_or("a step is not an object")?;
+    let tool = step["tool"].as_str().unwrap_or_default();
+    let allowed: &[&str] = match tool {
+        "" => &[
+            "element",
+            "find",
+            "role",
+            "optional",
+            "gone",
+            "timeout_ms",
+            "value",
+            "contains",
+            "expect",
+            "read",
+        ],
+        "click" => &["element", "find", "role", "optional", "count", "button"],
+        "set_value" => &["element", "find", "role", "optional", "value"],
+        "element_action" => &["element", "find", "role", "optional", "action"],
+        "type_text" | "done" | "ask" | "say" | "note" => &["text"],
+        "press_key" => &["keys"],
+        "scroll" => &["element", "find", "role", "optional", "dx", "dy"],
+        "start_session"
+        | "ios_simulator_start_session"
+        | "android_emulator_start_session"
+        | "phone_start_session" => &["app"],
+        other => return Err(format!("unknown tool {other}")),
+    };
+    if let Some(key) = map
+        .keys()
+        .find(|k| *k != "tool" && !allowed.contains(&k.as_str()))
+    {
+        return Err(format!("unknown key {key}"));
+    }
+    let mut strings: Vec<String> = Vec::new();
+    let mut quote = |key: &str| -> Result<String, String> {
+        let text = step[key]
+            .as_str()
+            .filter(|s| !s.trim().is_empty() || key == "value" || key == "contains")
+            .ok_or_else(|| format!("needs {key}"))?;
+        strings.push(text.to_string());
+        Ok(format!("\"\u{1}{}\"", strings.len() - 1))
+    };
+    let target = match (map.get("element"), map.get("find")) {
+        (Some(_), Some(_)) => return Err("element and find cannot both be set".into()),
+        (Some(element), None) => {
+            let handle = element.as_str().unwrap_or_default();
+            let digits = handle.strip_prefix('e').unwrap_or_default();
+            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(format!("{element} is not an id"));
+            }
+            Some(handle.to_string())
+        }
+        (None, Some(_)) => {
+            let name = quote("find")?;
+            Some(match step["role"].as_str() {
+                Some(role) if role.bytes().all(|b| b.is_ascii_alphabetic()) => {
+                    format!("{role} {name}")
+                }
+                Some(role) => return Err(format!("unknown role {role}")),
+                None => name,
+            })
+        }
+        (None, None) => None,
+    };
+    let need = || target.clone().ok_or("needs element or find");
+    let mut line = match tool {
+        "click" => {
+            let verb = match (step["count"].as_u64(), step["button"].as_str()) {
+                (None | Some(1), None | Some("left")) => "click",
+                (Some(2), None | Some("left")) => "double",
+                (None | Some(1), Some("right")) => "right",
+                _ => return Err("click takes count 2 or button right".into()),
+            };
+            format!("{verb} {}", need()?)
+        }
+        "set_value" => format!("set {} {}", need()?, quote("value")?),
+        // Compiled as a click for its target, then renamed below.
+        "element_action" if step["action"] == "focus" => format!("click {}", need()?),
+        "element_action" => return Err("element_action takes action focus".into()),
+        "type_text" => format!("type {}", quote("text")?),
+        "press_key" => format!("press {}", step["keys"].as_str().ok_or("needs keys")?),
+        "scroll" => {
+            let by = |key: &str| step[key].as_i64().unwrap_or(0);
+            let (direction, pixels) = match (by("dx"), by("dy")) {
+                (0, y) if y < 0 => ("up", y),
+                (0, y) if y > 0 => ("down", y),
+                (x, 0) if x < 0 => ("left", x),
+                (x, 0) if x > 0 => ("right", x),
+                _ => return Err("scroll takes dx or dy".into()),
+            };
+            let pages = pixels.unsigned_abs().div_ceil(400);
+            match &target {
+                Some(target) => format!("scroll {direction} {pages} in {target}"),
+                None => format!("scroll {direction} {pages}"),
+            }
+        }
+        "done" if map.get("text").is_none() => "done".into(),
+        "done" | "ask" | "say" | "note" => format!("{tool} {}", quote("text")?),
+        "" => {
+            let target = need()?;
+            if let Some(key) = ["value", "contains"]
+                .into_iter()
+                .find(|k| map.contains_key(*k))
+            {
+                let sign = if key == "value" { '=' } else { '~' };
+                format!("expect {target} {sign} {}", quote(key)?)
+            } else if step["expect"] == true {
+                format!("expect {target}")
+            } else if step["read"] == true {
+                format!("read {target}")
+            } else {
+                let gone = if step["gone"] == true { " gone" } else { "" };
+                let time = step["timeout_ms"]
+                    .as_u64()
+                    .map_or_else(String::new, |ms| format!(" {ms} ms"));
+                format!("wait {target}{gone}{time}")
+            }
+        }
+        _ => {
+            let on = match tool {
+                "ios_simulator_start_session" => " on ios",
+                "android_emulator_start_session" => " on android",
+                "phone_start_session" => " on phone",
+                _ => "",
+            };
+            format!("open {}{on}", quote("app")?)
+        }
+    };
+    if step["optional"] == true {
+        line.insert_str(0, "? ");
+    }
+    let mut compiled = compile(&line)?.ok_or("not a step")?;
+    let put = |text: &mut String| {
+        let index = text
+            .strip_prefix('\u{1}')
+            .and_then(|n| n.parse::<usize>().ok());
+        if let Some(real) = index.and_then(|i| strings.get(i)) {
+            text.clone_from(real);
+        }
+    };
+    match &mut compiled {
+        Compiled::Steps { steps, check } => {
+            for value in steps
+                .iter_mut()
+                .filter_map(Value::as_object_mut)
+                .flat_map(|s| s.values_mut())
+            {
+                if let Value::String(text) = value {
+                    put(text);
+                }
+            }
+            if let Some(Check::Is(want) | Check::Has(want)) = check {
+                put(want);
+            }
+            if tool == "element_action" {
+                steps[0]["tool"] = json!("element_action");
+                steps[0]["action"] = json!("focus");
+                line = line.replacen("click", "focus", 1);
+            }
+        }
+        Compiled::Say(text)
+        | Compiled::Ask(text)
+        | Compiled::Note(text)
+        | Compiled::Done(Some(text)) => put(text),
+        _ => {}
+    }
+    for (i, real) in strings.iter().enumerate() {
+        let shown = real
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n");
+        line = line.replace(&format!("\u{1}{i}"), &shown);
+    }
+    Ok((compiled, line))
 }
 
 type Opener = Box<dyn Fn(&str) -> Result<()> + Send>;
@@ -476,6 +757,7 @@ pub struct Agent {
     sessions: HashMap<String, Session>,
     resumes: VecDeque<(String, Saved)>,
     pub planner: Option<Box<dyn Planner>>,
+    pub format: Format,
     /// Whether an app of this name is running.
     pub running: Box<dyn Fn(&str) -> bool + Send>,
     /// Opens an app in the background, so the session leaves it open.
@@ -507,6 +789,7 @@ impl Agent {
             sessions: HashMap::new(),
             resumes: VecDeque::new(),
             planner: None,
+            format: Format::default(),
             running: Box::new(app_running),
             opener: Box::new(open_app),
             confirm_wait: CONFIRM_WAIT,
@@ -537,6 +820,8 @@ impl Agent {
         }
         let reply = self.task(&request);
         self.stamp("done");
+        // The next task starts on a process with no transcript of this one.
+        self.reset();
         if self.shared.cancel.load(Ordering::SeqCst) {
             // Nothing may post from a process that is gone.
             self.drop_engine();
@@ -688,7 +973,6 @@ impl Agent {
         if task.app.is_none() {
             task.app = named_app(&task.goal);
         }
-        self.reset();
         self.progress(&task);
         // An app that runs is read before turn 1; one that must launch is
         // read while the model writes turn 1.
@@ -724,19 +1008,27 @@ impl Agent {
             let Some(planner) = self.planner.as_mut() else {
                 return fail("fail  no planner model is connected");
             };
-            let mut source = Source::of(planner.turn(&message));
+            let mut source = Source::of(planner.turn(&message), self.format);
             if let Some(app) = launch.take() {
                 // Opened, not looked at: turn 1 went out without this screen.
                 if let Err(stop) = self.open(&app, &task, "start_session") {
+                    source.drain(if self.cancelled() {
+                        Duration::ZERO
+                    } else {
+                        USAGE_WAIT
+                    });
+                    self.log_turn(&task, Some(&source));
                     self.reset();
                     return self.stopped(task, stop, &format!("open \"{app}\""), started);
                 }
             }
             let before = task.step;
             let end = self.play(&mut source, &mut task, started);
-            source.drain();
+            // The token counts follow the last line of a reply.
+            let ended = matches!(end, End::Done(_) | End::Ask(_));
+            source.drain(if ended { USAGE_WAIT } else { Duration::ZERO });
             steps_here += task.step - before;
-            self.log_turn(&task, Some(source.usage));
+            self.log_turn(&task, Some(&source));
             let complete = source.complete;
             match end {
                 End::Done(said) => return self.finish(task, said, started),
@@ -755,9 +1047,14 @@ impl Agent {
                     if checked || only_looked || only_spoke {
                         return self.finish(task, None, started);
                     }
+                    let json = self.format == Format::BatchJson;
                     if task.step == before {
                         refused += 1;
-                        feedback = "Your reply had no command. Reply with command lines.".into();
+                        feedback = if json {
+                            "Your reply had no steps. Reply with one JSON object of steps.".into()
+                        } else {
+                            "Your reply had no command. Reply with command lines.".into()
+                        };
                     } else {
                         feedback =
                             "Those steps ran. Check the result with expect, then done.".into();
@@ -804,8 +1101,9 @@ impl Agent {
             if repeats == 1 {
                 feedback.push_str(" You sent these lines before and nothing changed.");
             }
-            let context =
-                source.usage.input + source.usage.cache_read + source.usage.cache_creation;
+            let context = source
+                .usage
+                .map_or(0, |u| u.input + u.cache_read + u.cache_creation);
             // An unfinished reply was interrupted: that process is never reused.
             let fresh = !complete || context > CONTEXT_TOKENS || steps_here >= STEPS_PER_PROCESS;
             if fresh {
@@ -837,7 +1135,8 @@ impl Agent {
             .map_or_else(String::new, |s| s.seen.clone())
     }
 
-    fn log_turn(&mut self, task: &Task, usage: Option<Usage>) {
+    /// `turn` is the model's reply; a goal of command lines has none.
+    fn log_turn(&mut self, task: &Task, turn: Option<&Source>) {
         let mut entry = json!({
             "ts": now_ms() as u64,
             "decision": "turn",
@@ -845,13 +1144,18 @@ impl Agent {
             "turn": task.turns,
             "stages_ns": self.stamps,
         });
-        if let Some(u) = usage {
+        if let Some(source) = turn {
+            let u = source.usage.unwrap_or_default();
             entry["usage"] = json!({
                 "input": u.input,
                 "cache_read": u.cache_read,
                 "cache_creation": u.cache_creation,
                 "output": u.output,
             });
+            // The reply did not finish, so more was spent than is counted.
+            if source.usage.is_none() || !source.complete {
+                entry["usage_partial"] = json!(true);
+            }
         }
         entry["stages_ns"]["done"] = json!(uptime_ns());
         if let Err(e) = self.guard.log.note(&entry) {
@@ -1875,7 +2179,7 @@ fn opens_an_app(compiled: &Compiled) -> bool {
 
 /// The lines of a goal that parses fully as commands.
 fn program(goal: &str) -> Option<VecDeque<(Line, String)>> {
-    let mut source = Source::of(channel().1);
+    let mut source = Source::of(channel().1, Format::Lines);
     source.take(TurnEvent::Text(goal.to_string())).ok()?;
     source.take(TurnEvent::Done { cut: false }).ok()?;
     let lines: VecDeque<(Line, String)> = source
@@ -1921,9 +2225,13 @@ fn named_app(task: &str) -> Option<String> {
 }
 
 fn app_paths() -> String {
-    Command::new("ps")
-        .args(["-Axo", "comm="])
-        .output()
+    let mut ps = Command::new("ps");
+    ps.args(["-Axo", "comm="])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    model::spawn(&mut ps)
+        .and_then(std::process::Child::wait_with_output)
         .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
         .unwrap_or_default()
 }
@@ -2264,6 +2572,7 @@ pub fn agent_command(mut args: impl Iterator<Item = String>) -> Result<i32> {
         }
     }
     let policy = Policy::load(start.policy.as_deref())?;
+    let format = Format::parse(std::env::var("OCU_PLANNER_FORMAT").ok().as_deref())?;
     if start.command.is_empty() {
         start.command = vec![default_server()?, "mcp".into()];
     }
@@ -2288,6 +2597,12 @@ pub fn agent_command(mut args: impl Iterator<Item = String>) -> Result<i32> {
         Err(e) => return Err(e),
     };
     let (mut agent, front) = Agent::new(policy, start.log, start.command)?;
+    // Warm before the first task. Without claude, command-line goals still run.
+    match Pool::new(model::Config::new(format.prompt())) {
+        Ok(pool) => agent.planner = Some(Box::new(Warm::new(pool))),
+        Err(e) => eprintln!("ocu-guard: no planner model: starting claude: {e}"),
+    }
+    agent.format = format;
     if !headless {
         front.connect_app(|msg| {
             let mut out = std::io::stdout().lock();

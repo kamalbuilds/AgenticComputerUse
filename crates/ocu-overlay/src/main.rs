@@ -16,6 +16,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, bail, Context as _, Result};
 use base64::Engine as _;
+use ocu_overlay::model;
 use ocu_overlay::policy::Policy;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -34,6 +35,7 @@ USAGE:
 
 STEPS is a file, `-` for stdin, or inline JSON.
 CMD defaults to `opencomputeruse mcp`.
+OCU_PLANNER_FORMAT sets what the planner model writes: lines (default) or batch-json.
 With OCU_BUNDLE=1, `mcp` serves one tool, tandem_do, unless --dev is given.";
 
 /// How long a server may stay silent once its input is closed.
@@ -551,7 +553,7 @@ fn pump(
 }
 
 /// The child server. Dropping it kills it if it is still running.
-struct Server {
+pub(crate) struct Server {
     child: Child,
     stdin: Option<ChildStdin>,
     events: Receiver<Event>,
@@ -566,7 +568,13 @@ struct Server {
 }
 
 impl Server {
-    fn spawn(command: &[String]) -> Result<Self> {
+    /// For the test that looks at what the engine inherited.
+    #[allow(dead_code)]
+    pub(crate) fn id(&self) -> u32 {
+        self.child.id()
+    }
+
+    pub(crate) fn spawn(command: &[String]) -> Result<Self> {
         let program = if command[0].contains(['/', '\\']) {
             std::fs::canonicalize(&command[0]).with_context(|| format!("finding {}", command[0]))?
         } else {
@@ -574,13 +582,14 @@ impl Server {
         };
         // The server resolves a bare app name against its working directory
         // first; the root holds nothing a client could have put there.
-        let mut child = Command::new(program)
+        let mut engine = Command::new(program);
+        engine
             .args(&command[1..])
             .current_dir(if cfg!(windows) { "C:\\" } else { "/" })
             .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .with_context(|| format!("starting {}", command[0]))?;
+            .stdout(Stdio::piped());
+        let mut child =
+            model::spawn(&mut engine).with_context(|| format!("starting {}", command[0]))?;
         let (sender, events) = channel();
         let stdout = child.stdout.take().context("the server has no stdout")?;
         pump(stdout, sender.clone(), Event::Server);
@@ -1032,13 +1041,12 @@ fn text_of(result: &Value) -> &str {
 fn open_app(app: &str) -> Result<()> {
     let mut error = String::new();
     for by in ["-b", "-a"] {
-        let mut child = Command::new("open")
-            .args(["-g", by, app])
+        let mut open = Command::new("open");
+        open.args(["-g", by, app])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
-            .context("running open")?;
+            .stderr(Stdio::piped());
+        let mut child = model::spawn(&mut open).context("running open")?;
         let deadline = Instant::now() + OPEN_TIMEOUT;
         let status = loop {
             if let Some(status) = child.try_wait()? {

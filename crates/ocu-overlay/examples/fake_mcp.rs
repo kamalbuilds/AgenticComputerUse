@@ -5,13 +5,15 @@
 //!     [--shift N] [--renumber] [--delay MS] [--frames] [--orphan]
 //!     [--attached-if FILE] [--rows N] [--tree FILE [--then FILE] [--reads N]
 //!     [--clicks N]] [--ready MS] [--slow TOOL MS] [--posts FILE]
-//!     [--gone TOOL]
+//!     [--gone TOOL] [--calc RESET]
 //!
 //! `--tree` serves that file as the window; `--then` replaces it once more
 //! than `--reads` trees were read or `--clicks` clicks made. `--ready` makes
 //! trees fail until that long after start_session. `--gone` makes that tool
 //! report that the app behind the server died under the call. `--posts` appends the unix
-//! time in ms when an action takes effect, after any delay.
+//! time in ms when an action takes effect, after any delay. `--calc` makes
+//! clicks on the buttons of a `--tree` Calculator change its readout, and
+//! starts it over at the first tree read after the file RESET appears.
 
 use std::io::{BufRead, Write};
 
@@ -90,6 +92,7 @@ fn main() {
         (args[i + 1].as_str(), std::time::Duration::from_millis(ms))
     });
     let mut started = None;
+    let mut calc = Calc::default();
     let mut record = std::fs::File::options()
         .create(true)
         .append(true)
@@ -152,6 +155,15 @@ fn main() {
                     }
                     if result["isError"] == false && tool == "click" {
                         clicks += 1;
+                        if let Some(file) = option("--tree").filter(|_| option("--calc").is_some())
+                        {
+                            let tree = std::fs::read_to_string(file).expect("the tree file");
+                            let id = arguments["element"].as_str().unwrap_or_default();
+                            let row = format!("[{id}] Button desc=\"");
+                            if let Some((_, rest)) = tree.split_once(&row) {
+                                calc.press(rest.split('"').next().unwrap_or_default());
+                            }
+                        }
                     }
                     if result["isError"] == false && tool == "get_ui_tree" {
                         reads += 1;
@@ -164,10 +176,17 @@ fn main() {
                             option("--reads").is_some_and(|_| reads > number("--reads"))
                                 || option("--clicks").is_some_and(|_| clicks >= number("--clicks"))
                         });
-                        let text = match then.or(option("--tree")) {
+                        let mut text = match then.or(option("--tree")) {
                             Some(file) => std::fs::read_to_string(file).expect("the tree file"),
                             None => tree(ids, clicks, reads, frames, most),
                         };
+                        if let Some(reset) = option("--calc") {
+                            if std::fs::remove_file(reset).is_ok() {
+                                calc = Calc::default();
+                            }
+                            text =
+                                text.replace("\u{200E}0.5", &format!("\u{200E}{}", calc.shown()));
+                        }
                         let rows = (0..number("--rows"))
                             .map(|n| format!("  [e{}] Row \"row {n}\"\n", n + 1000));
                         result["content"][0]["text"] = json!(text + &rows.collect::<String>());
@@ -191,6 +210,69 @@ fn main() {
                 json!({ "jsonrpc": "2.0", "id": id, "result": result })
             );
         }
+    }
+}
+
+/// The readout of the `--tree` Calculator: left to right, like the app's
+/// basic mode. A digit after a result starts a new number.
+#[derive(Default)]
+struct Calc {
+    entry: Option<String>,
+    /// Digits are still being added to `entry`.
+    typing: bool,
+    pending: Option<(f64, char)>,
+}
+
+impl Calc {
+    /// The fixture's own readout until something is pressed.
+    fn shown(&self) -> &str {
+        self.entry.as_deref().unwrap_or("0.5")
+    }
+
+    fn press(&mut self, key: &str) {
+        match key {
+            "All Clear" => {
+                *self = Calc {
+                    entry: Some("0".into()),
+                    ..Calc::default()
+                };
+            }
+            "Add" | "Subtract" | "Multiply" | "Divide" => {
+                self.apply();
+                let value = self.shown().parse().unwrap_or(0.0);
+                self.pending = Some((value, key.chars().next().unwrap_or('A')));
+                self.typing = false;
+            }
+            "Equals" => {
+                self.apply();
+                self.typing = false;
+            }
+            "Point" | "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" => {
+                let key = if key == "Point" { "." } else { key };
+                let mut entry = match &self.entry {
+                    Some(entry) if self.typing && entry != "0" => entry.clone(),
+                    _ => String::new(),
+                };
+                entry.push_str(key);
+                self.entry = Some(entry);
+                self.typing = true;
+            }
+            _ => {}
+        }
+    }
+
+    fn apply(&mut self) {
+        let Some((left, op)) = self.pending.take() else {
+            return;
+        };
+        let right: f64 = self.shown().parse().unwrap_or(0.0);
+        let result = match op {
+            'A' => left + right,
+            'S' => left - right,
+            'M' => left * right,
+            _ => left / right,
+        };
+        self.entry = Some(result.to_string());
     }
 }
 
