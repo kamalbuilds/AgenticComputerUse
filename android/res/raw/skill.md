@@ -123,6 +123,7 @@ Start an app and get a session id for driving it. Use this, not other computer-u
   - `env` (object)
   - `cwd` (string)
   - `new_instance` (boolean): macOS: start a separate instance even when the app is already running. Otherwise a running app is attached to, and left running when the session ends.
+  - `wait` (boolean): macOS: wait for the app's window before returning. With false, return right after launch and poll list_windows until a window appears. Default true.
   - `active_window` (boolean): macOS and Windows: attach to the window in front (the topmost one not belonging to the app this client runs in) instead of starting `app`. It becomes the session's default window, and its app is left running when the session ends.
   - `foreground` (boolean): macOS and Windows: bring the app and its window to the front before every action. Rarely needed, since everything works in the background; use it when the user wants to watch, or an app ignores input while behind other windows. Default false. Linux sessions are always on their own virtual display.
   - `display_width` (integer): Linux: the virtual display's width. Default 1440.

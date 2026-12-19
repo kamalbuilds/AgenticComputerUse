@@ -2,8 +2,9 @@
 //! one.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -44,9 +45,28 @@ const APP_DIRS: &[&str] = &[
     "/System/Library/CoreServices",
 ];
 
+/// `OCU_BUNDLE=1`: only installed `.app` bundles open.
+fn bundle_only() -> bool {
+    std::env::var_os("OCU_BUNDLE").is_some_and(|v| v == "1")
+}
+
 fn resolve(app: &str) -> Result<Resolved> {
+    let bundle_only = bundle_only();
+    let mut dirs: Vec<PathBuf> = APP_DIRS.iter().map(PathBuf::from).collect();
+    if let Some(home) = std::env::var_os("HOME") {
+        dirs.insert(0, Path::new(&home).join("Applications"));
+    }
     let path = Path::new(app);
-    if path.exists() {
+    // In bundle mode a bare name is never a file in the working directory.
+    if (!bundle_only || app.contains('/')) && path.exists() {
+        if bundle_only {
+            let installed = path.extension().is_some_and(|e| e == "app")
+                && dirs.iter().any(|d| path.starts_with(d))
+                && !path.components().any(|c| c == Component::ParentDir);
+            if !installed {
+                bail!("no app named {app}");
+            }
+        }
         if path.extension().is_some_and(|e| e == "app") || path.join("Contents/Info.plist").exists()
         {
             return Ok(Resolved::Bundle(path.to_path_buf()));
@@ -65,10 +85,6 @@ fn resolve(app: &str) -> Result<Resolved> {
     }
     // An app name: "TextEdit", "Visual Studio Code".
     let name = app.trim_end_matches(".app");
-    let mut dirs: Vec<PathBuf> = APP_DIRS.iter().map(PathBuf::from).collect();
-    if let Some(home) = std::env::var_os("HOME") {
-        dirs.insert(0, Path::new(&home).join("Applications"));
-    }
     for dir in dirs {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
@@ -82,6 +98,9 @@ fn resolve(app: &str) -> Result<Resolved> {
                 }
             }
         }
+    }
+    if bundle_only {
+        bail!("no app named {app}");
     }
     // A command on PATH.
     if let Some(paths) = std::env::var_os("PATH") {
@@ -194,6 +213,18 @@ fn running(pid: i32) -> Option<Retained<NSRunningApplication>> {
     NSRunningApplication::runningApplicationWithProcessIdentifier(pid)
 }
 
+fn raise_app(session_pid: i32, pid: i32) {
+    if pid == session_pid {
+        return;
+    }
+    if !crate::sky::bring_to_front(pid) {
+        if let Some(app) = running(pid) {
+            #[allow(deprecated)]
+            app.activateWithOptions(NSApplicationActivationOptions::ActivateAllWindows);
+        }
+    }
+}
+
 struct Sendable<T>(T);
 unsafe impl<T> Send for Sendable<T> {}
 
@@ -233,6 +264,48 @@ fn open_bundle(bundle: &Path, spec: &LaunchSpec) -> Result<i32> {
         Ok(Sendable(Err(e))) => bail!("could not open {}: {e}", bundle.display()),
         Err(_) => bail!("{} did not finish launching", bundle.display()),
     }
+}
+
+/// How long a launch waits for a window.
+const WINDOW_TIMEOUT: Duration = Duration::from_secs(15);
+/// A window whose accessibility stays empty this long is taken as it is:
+/// some apps draw everything themselves.
+const AX_GRACE: Duration = Duration::from_millis(300);
+/// A relaunching app is briefly without a process.
+const RELAUNCH_GRACE: Duration = Duration::from_secs(8);
+/// How long after it is ready an app may still activate itself.
+const LATE_ACTIVATION: Duration = Duration::from_millis(300);
+const READY_POLL: Duration = Duration::from_millis(20);
+
+/// Decides from successive samples of a starting app when it can be used.
+#[derive(Default)]
+struct Readiness {
+    window_since: Option<Duration>,
+}
+
+impl Readiness {
+    /// `elapsed` is the time since launch. True once waiting is over.
+    fn sample(&mut self, window: bool, ax_readable: bool, elapsed: Duration) -> bool {
+        if !window {
+            self.window_since = None;
+            return elapsed >= WINDOW_TIMEOUT;
+        }
+        let since = *self.window_since.get_or_insert(elapsed);
+        ax_readable || elapsed.saturating_sub(since) >= AX_GRACE || elapsed >= WINDOW_TIMEOUT
+    }
+}
+
+/// A launch not yet seen to be ready.
+#[derive(Default)]
+struct Starting {
+    readiness: Readiness,
+    /// Firefox's profile, to connect to once it is up.
+    bidi_profile: Option<PathBuf>,
+}
+
+fn ax_readable(pid: i32, window: &WindowInfo) -> bool {
+    ax::window_element(pid, Some(window.id as u32))
+        .is_ok_and(|w| !w.elements("AXChildren").is_empty())
 }
 
 pub fn launch(spec: &LaunchSpec) -> Result<MacSession> {
@@ -354,35 +427,17 @@ pub fn launch(spec: &LaunchSpec) -> Result<MacSession> {
         foreground: spec.foreground,
         pinned: None,
         pages,
+        starting: Some(Starting {
+            bidi_profile,
+            ..Default::default()
+        }),
+        acted: Arc::default(),
     };
     session.chromium = is_chromium(session.pid);
-    // Wait for a window, putting the user's app back in front if this one
-    // grabbed focus while starting.
-    let deadline = Instant::now() + Duration::from_secs(15);
-    loop {
-        if !session.foreground {
-            session.restore_front();
+    if !spec.no_wait {
+        while !session.poll_launch() {
+            sleep(READY_POLL);
         }
-        // A relaunching app is briefly without a process; give its
-        // successor a moment to appear before calling it gone.
-        let gone = !session.is_alive() && session.launched_at.elapsed() > Duration::from_secs(8);
-        if !app_windows(session.pid).is_empty() || gone || Instant::now() > deadline {
-            break;
-        }
-        sleep(Duration::from_millis(150));
-    }
-    sleep(Duration::from_millis(300));
-    if let Some(profile) = bidi_profile {
-        match ocu_core::bidi::connect(&profile, Duration::from_secs(10)) {
-            Ok(b) => session.pages = Some(Box::new(b)),
-            Err(e) => log::warn!("Firefox's WebDriver BiDi: {e:#}"),
-        }
-    }
-    if session.foreground {
-        let first = app_windows(session.pid).into_iter().next();
-        session.bring_forward(first.as_ref());
-    } else if let Some(before) = session.front_before {
-        session.raise_user_app(before);
     }
     Ok(session)
 }
@@ -417,6 +472,8 @@ pub fn attach_active(spec: &LaunchSpec) -> Result<MacSession> {
         foreground: spec.foreground,
         pinned: Some(window.id),
         pages: None,
+        starting: None,
+        acted: Arc::default(),
     };
     if session.foreground {
         session.bring_forward(Some(&window));
@@ -501,9 +558,61 @@ pub struct MacSession {
     /// A browser's link that takes its pages' file choosers: the DevTools
     /// pipe of a Chromium browser, or Firefox's WebDriver BiDi.
     pages: Option<Box<dyn PageFiles>>,
+    /// Until the launch is seen to be ready.
+    starting: Option<Starting>,
+    /// Set at the first input.
+    acted: Arc<AtomicBool>,
 }
 
 impl MacSession {
+    /// Takes one readiness sample of a launch and, once it is up, finishes
+    /// it. [`launch`] loops on this; with `no_wait`, the client's own reads
+    /// drive it.
+    fn poll_launch(&mut self) -> bool {
+        if self.starting.is_none() {
+            return true;
+        }
+        // The app may grab focus while starting.
+        if !self.foreground {
+            self.restore_front();
+        }
+        let windows = app_windows(self.pid);
+        let readable = windows.first().is_some_and(|w| ax_readable(self.pid, w));
+        let elapsed = self.launched_at.elapsed();
+        let gone = !self.is_alive() && elapsed > RELAUNCH_GRACE;
+        let Some(starting) = &mut self.starting else {
+            return true;
+        };
+        if !starting
+            .readiness
+            .sample(!windows.is_empty(), readable, elapsed)
+            && !gone
+        {
+            return false;
+        }
+        if let Some(profile) = self.starting.take().and_then(|s| s.bidi_profile) {
+            match ocu_core::bidi::connect(&profile, Duration::from_secs(10)) {
+                Ok(b) => self.pages = Some(Box::new(b)),
+                Err(e) => log::warn!("Firefox's WebDriver BiDi: {e:#}"),
+            }
+        }
+        if self.foreground {
+            self.bring_forward(windows.first());
+        } else if let Some(before) = self.front_before {
+            self.raise_user_app(before);
+            // Once more for a late activation, without holding up the
+            // caller; not after input, which borrows focus.
+            let (pid, acted) = (self.pid, self.acted.clone());
+            std::thread::spawn(move || {
+                sleep(LATE_ACTIVATION);
+                if !acted.load(Ordering::Relaxed) {
+                    raise_app(pid, before);
+                }
+            });
+        }
+        true
+    }
+
     /// Makes the app frontmost and `window` its main, topmost window.
     fn bring_forward(&self, window: Option<&WindowInfo>) {
         if frontmost_pid() != Some(self.pid) && !crate::sky::bring_to_front(self.pid) {
@@ -536,15 +645,7 @@ impl MacSession {
     /// Puts the user's app's windows back above the session's. Opening
     /// without activating still stacks an app's new windows on top.
     fn raise_user_app(&self, pid: i32) {
-        if pid == self.pid {
-            return;
-        }
-        if !crate::sky::bring_to_front(pid) {
-            if let Some(app) = running(pid) {
-                #[allow(deprecated)]
-                app.activateWithOptions(NSApplicationActivationOptions::ActivateAllWindows);
-            }
-        }
+        raise_app(self.pid, pid);
     }
 
     /// Follows an app that replaced its first process early on: adopts a
@@ -839,6 +940,7 @@ impl Session for MacSession {
     }
 
     fn windows(&mut self) -> Result<Vec<WindowInfo>> {
+        self.poll_launch();
         Ok(self.listed())
     }
 
@@ -882,7 +984,11 @@ impl Session for MacSession {
         // Chromium and Electron build their web content's accessibility tree
         // only once an assistive app asks; other apps ignore the attribute.
         let mut first_read = false;
+        self.poll_launch();
         if !self.asked_for_tree {
+            // Not before there is a window: an app still starting ignores
+            // the request.
+            self.window(window)?;
             self.asked_for_tree = true;
             // Electron honours AXManualAccessibility; a Chromium browser
             // we did not start (so without the flag) sometimes answers to
@@ -939,6 +1045,10 @@ impl Session for MacSession {
     }
 
     fn perform(&mut self, window: Option<u64>, action: &Action) -> Result<()> {
+        self.poll_launch();
+        if !matches!(action, Action::Wait { .. }) {
+            self.acted.store(true, Ordering::Relaxed);
+        }
         if self.foreground && !matches!(action, Action::Wait { .. }) {
             let w = self.window(window).ok();
             self.bring_forward(w.as_ref());
@@ -1096,6 +1206,7 @@ impl Session for MacSession {
             return true;
         }
         self.adopt_successor()
+            || (self.starting.is_some() && self.launched_at.elapsed() <= RELAUNCH_GRACE)
     }
 
     fn close(&mut self) {
@@ -1132,5 +1243,113 @@ impl Session for MacSession {
 impl Drop for MacSession {
     fn drop(&mut self) {
         self.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn is_bundle(app: &str) -> bool {
+        matches!(resolve(app), Ok(Resolved::Bundle(_)))
+    }
+
+    fn refusal(app: &str) -> Option<String> {
+        resolve(app).err().map(|e| e.to_string())
+    }
+
+    // One test, since it sets the process's environment.
+    #[test]
+    fn bundle_mode_opens_installed_apps_only() {
+        std::env::remove_var("OCU_BUNDLE");
+        for command in ["ls", "python3", "/bin/ls"] {
+            assert!(
+                matches!(resolve(command), Ok(Resolved::Binary(_))),
+                "{command} should be a binary outside bundle mode"
+            );
+        }
+        std::env::set_var("OCU_BUNDLE", "1");
+        for command in [
+            "ls",
+            "python3",
+            "/bin/ls",
+            "src",
+            "/System/Applications/../../bin/ls",
+        ] {
+            assert_eq!(refusal(command), Some(format!("no app named {command}")));
+        }
+        for app in [
+            "TextEdit",
+            "textedit",
+            "TextEdit.app",
+            "com.apple.TextEdit",
+            "/System/Applications/TextEdit.app",
+        ] {
+            assert!(is_bundle(app), "{app} should resolve to its bundle");
+        }
+        std::env::remove_var("OCU_BUNDLE");
+    }
+
+    fn ms(n: u64) -> Duration {
+        Duration::from_millis(n)
+    }
+
+    /// When the samples (window seen, AX readable, ms since launch) end the wait.
+    fn ready_at(samples: &[(bool, bool, u64)]) -> Option<u64> {
+        let mut r = Readiness::default();
+        samples
+            .iter()
+            .find(|&&(window, ax, at)| r.sample(window, ax, ms(at)))
+            .map(|s| s.2)
+    }
+
+    #[test]
+    fn ready_as_soon_as_the_window_is_readable() {
+        assert_eq!(
+            ready_at(&[
+                (false, false, 0),
+                (true, false, 20),
+                (true, true, 40),
+                (true, true, 60),
+            ]),
+            Some(40)
+        );
+        assert_eq!(ready_at(&[(true, true, 0)]), Some(0));
+    }
+
+    #[test]
+    fn an_unreadable_window_is_taken_after_the_grace() {
+        assert_eq!(
+            ready_at(&[
+                (true, false, 1000),
+                (true, false, 1299),
+                (true, false, 1300)
+            ]),
+            Some(1300)
+        );
+        // A window that went away starts the grace again.
+        assert_eq!(
+            ready_at(&[
+                (true, false, 100),
+                (false, false, 200),
+                (true, false, 500),
+                (true, false, 799),
+            ]),
+            None
+        );
+    }
+
+    #[test]
+    fn no_window_waits_until_the_timeout() {
+        assert_eq!(
+            ready_at(&[
+                (false, false, 8000),
+                (false, false, 14_999),
+                (false, false, 15_000),
+            ]),
+            Some(15_000)
+        );
+        // AX alone says nothing without a window.
+        assert_eq!(ready_at(&[(false, true, 100)]), None);
     }
 }

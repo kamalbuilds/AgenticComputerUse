@@ -256,6 +256,7 @@ fn base_tools() -> Vec<Value> {
                 "env": { "type": "object", "additionalProperties": { "type": "string" } },
                 "cwd": { "type": "string" },
                 "new_instance": { "type": "boolean", "description": "macOS: start a separate instance even when the app is already running. Otherwise a running app is attached to, and left running when the session ends." },
+                "wait": { "type": "boolean", "description": "macOS: wait for the app's window before returning. With false, return right after launch and poll list_windows until a window appears. Default true." },
                 "active_window": { "type": "boolean", "description": "macOS and Windows: attach to the window in front (the topmost one not belonging to the app this client runs in) instead of starting `app`. It becomes the session's default window, and its app is left running when the session ends." },
                 "foreground": { "type": "boolean", "description": "macOS and Windows: bring the app and its window to the front before every action. Rarely needed, since everything works in the background; use it when the user wants to watch, or an app ignores input while behind other windows. Default false. Linux sessions are always on their own virtual display." },
                 "display_width": { "type": "integer", "description": "Linux: the virtual display's width. Default 1440." },
@@ -584,6 +585,7 @@ pub fn launch_spec(args: &Value) -> Result<LaunchSpec> {
         env: serde_json::from_value(args.get("env").cloned().unwrap_or(json!({})))?,
         cwd: opt_str(args, "cwd"),
         new_instance: flag(args, "new_instance", false),
+        no_wait: !flag(args, "wait", true),
         foreground: flag(args, "foreground", false),
         active_window,
         skip_pids: if active_window {
