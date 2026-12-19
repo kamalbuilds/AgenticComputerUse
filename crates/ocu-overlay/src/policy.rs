@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{ensure, Context as _, Result};
 use serde::Deserialize;
@@ -54,6 +54,27 @@ const DENY_APPS: &[&str] = &[
     "Shortcuts",
 ];
 
+/// Refused in bundle mode whatever the policy file lists.
+pub(crate) const TERMINALS: &[&str] = &[
+    "Terminal",
+    "iTerm",
+    "Warp",
+    "Ghostty",
+    "kitty",
+    "Alacritty",
+    "WezTerm",
+    "Script Editor",
+];
+
+/// What the policy and the risk judge say about one call.
+#[allow(dead_code)] // the guard binary uses this once exec is wired to risk::judge
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Allow,
+    Confirm(String),
+    Deny(String),
+}
+
 /// What a desktop `start_session` may carry besides the launch keys.
 const START_KEYS: &[&str] = &[
     "app",
@@ -82,6 +103,11 @@ pub struct Policy {
     allow_active_window: bool,
     allow_launch_args: bool,
     max_type_text: usize,
+    /// Off silences confirmations, except in bundle mode.
+    confirm: bool,
+    /// Set by `OCU_BUNDLE=1`, never by the policy file.
+    #[serde(skip)]
+    bundle: bool,
 }
 
 #[derive(Deserialize)]
@@ -114,12 +140,25 @@ impl Default for Policy {
             allow_active_window: false,
             allow_launch_args: false,
             max_type_text: 4000,
+            confirm: true,
+            bundle: false,
         }
     }
 }
 
 impl Policy {
     pub fn load(path: Option<&Path>) -> Result<Self> {
+        let bundle = std::env::var_os("OCU_BUNDLE").is_some_and(|v| v == "1");
+        Self::load_with(path, bundle)
+    }
+
+    pub fn load_with(path: Option<&Path>, bundle: bool) -> Result<Self> {
+        let mut policy = Self::read(path)?;
+        policy.bundle = bundle;
+        Ok(policy)
+    }
+
+    fn read(path: Option<&Path>) -> Result<Self> {
         let Some(path) = path else {
             return Ok(Self::default());
         };
@@ -149,6 +188,17 @@ impl Policy {
             self.lanes.desktop
         };
         lane && self.allow_tools.iter().any(|t| t == name)
+    }
+
+    /// `judge` first, then the risk judge's answer as far as this policy lets
+    /// it stand.
+    #[allow(dead_code)] // the guard binary uses this once exec is wired to risk::judge
+    pub fn verdict(&self, name: &str, args: &Value, risk: Verdict) -> Verdict {
+        match (self.judge(&Value::from(name), args), risk) {
+            (Err(reason), _) => Verdict::Deny(reason),
+            (Ok(()), Verdict::Confirm(_)) if !self.confirm && !self.bundle => Verdict::Allow,
+            (Ok(()), risk) => risk,
+        }
     }
 
     /// Judges one `tools/call`; the error is the reason it is blocked.
@@ -222,8 +272,18 @@ impl Policy {
             return Err("app is not a string".into());
         };
         let full = normalize(app);
-        if let Some(entry) = self.deny_apps.iter().find(|e| full.contains(&normalize(e))) {
+        let terminals = TERMINALS.iter().filter(|_| self.bundle).copied();
+        let mut denied = self.deny_apps.iter().map(String::as_str).chain(terminals);
+        if let Some(entry) = denied.find(|e| full.contains(&normalize(e))) {
             return Err(format!("app \"{app}\" matches the denied app \"{entry}\""));
+        }
+        // The engine runs a name that is no installed app as a command on PATH,
+        // so only a name it will find as a bundle may reach it.
+        if desktop && self.bundle {
+            let name = app.trim_end_matches(".app");
+            if !app_names(&app_dirs()).any(|n| n.eq_ignore_ascii_case(name)) {
+                return Err(format!("no app named \"{app}\""));
+            }
         }
         // A desktop path can name any executable, so it passes only when
         // the policy lists that exact path.
@@ -243,7 +303,45 @@ impl Policy {
     }
 }
 
-fn normalize(s: &str) -> String {
+// shortcut: mirrors APP_DIRS in ocu-macos session.rs; bundle mode is macOS only,
+// elsewhere it refuses every desktop app.
+fn app_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = [
+        "/Applications",
+        "/Applications/Utilities",
+        "/System/Applications",
+        "/System/Applications/Utilities",
+        "/System/Library/CoreServices",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .collect();
+    if let Some(home) = std::env::var_os("HOME") {
+        dirs.push(Path::new(&home).join("Applications"));
+    }
+    dirs
+}
+
+/// The names of the `.app` bundles in `dirs`, without the extension.
+fn app_names(dirs: &[PathBuf]) -> impl Iterator<Item = String> + '_ {
+    dirs.iter()
+        .filter_map(|d| std::fs::read_dir(d).ok())
+        .flat_map(|entries| entries.flatten())
+        .filter_map(|e| {
+            let file = e.file_name();
+            file.to_str()?.strip_suffix(".app").map(str::to_string)
+        })
+}
+
+/// The installed app a spoken or typed name means ("text edit" is TextEdit), to
+/// put in `start_session` before it is judged.
+#[allow(dead_code)] // the guard binary uses this once exec rewrites `open` names
+pub fn installed_app(name: &str) -> Option<String> {
+    let want = normalize(name.trim_end_matches(".app"));
+    app_names(&app_dirs()).find(|n| normalize(n) == want)
+}
+
+pub(crate) fn normalize(s: &str) -> String {
     s.chars()
         .filter(|c| c.is_alphanumeric())
         .flat_map(char::to_lowercase)
