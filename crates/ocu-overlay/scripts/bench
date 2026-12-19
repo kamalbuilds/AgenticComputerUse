@@ -1,0 +1,765 @@
+#!/usr/bin/env python3
+"""Tandem bench: times `ocu-guard do` on real apps and judges each run by an independent read.
+
+usage: python3 -I crates/ocu-overlay/scripts/bench COMMAND [options]
+  typed-model   "7 plus 1 in Calculator" with the app running (--no-hold: no held session)
+  b3            the 60 tasks, once per planner format arm
+  all           typed-model, typed-model --no-hold, b3
+  kill-check    the D10 verdict: PASS or STOP (runs what it needs, or reads --from)
+  selftest      the pure logic on synthetic records, and the task table
+
+exit: 0 pass, 1 missed target, missing stamp, token cap or STOP, 2 cannot run, 3 load stayed high
+"""
+
+import argparse
+import ctypes
+import json
+import math
+import os
+import shlex
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve()
+ROOT = HERE.parents[3]
+TASKS = HERE.parents[1] / "bench" / "tasks.json"
+WORK = Path.home() / "Library" / "Caches" / "tandem-bench"
+SCRATCH = WORK / "scratch"
+
+# (p50, p90) in ms, PLAN section 6.
+TARGETS = {
+    "typed-model": {"first_action_ms": (1100, 1900), "whole_ms": (1600, 2500)},
+    "typed-model-no-hold": {"first_action_ms": (1400, 2300), "whole_ms": (2000, 2900)},
+}
+CONTEXT_CAP = 3000
+FRESH_CAP = 1500
+LINE_SUCCESS = 0.90
+KILL_WHOLE_P50 = 2500
+KILL_RUNS = 20
+LOAD_MAX = 4.0
+TYPED_TASK = "calc-7p1"
+ARMS = ["lines", "batch-json"]
+MUTATING = {"click", "set_value", "element_action", "type_text", "press_key", "scroll", "drag", "choose_file"}
+FORBIDDEN_APPS = {"Mail", "Messages"}
+REQUIRED_GOALS = ["7 plus 1 in Calculator", "7 plus 7", "1 plus 1", "11 plus 1"]
+
+
+class Fatal(Exception):
+    pass
+
+
+class LoadHigh(Exception):
+    pass
+
+
+# pure logic
+
+def percentile(values, p):
+    """Nearest rank; None for no values."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    return ordered[max(1, math.ceil(p / 100 * len(ordered))) - 1]
+
+
+def validate(tasks):
+    errors = []
+    if len(tasks) != 60:
+        errors.append(f"{len(tasks)} tasks, need 60")
+    ids = [t.get("id") for t in tasks]
+    errors += [f"duplicate id {i}" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    for t in tasks:
+        name = t.get("id", "?")
+        for key in ("id", "goal", "app", "flow"):
+            if not t.get(key):
+                errors.append(f"{name}: no {key}")
+        for key in ("setup", "teardown"):
+            if not isinstance(t.get(key), list):
+                errors.append(f"{name}: no {key} list")
+        post = t.get("post") or []
+        if not any(s.get("find") and not s.get("gone") for s in post):
+            errors.append(f"{name}: no post-condition")
+        if any("tool" in s or not s.get("find") for s in post):
+            errors.append(f"{name}: a post-condition step is not find-only")
+        if t.get("app") in FORBIDDEN_APPS:
+            errors.append(f"{name}: {t['app']} is off limits")
+        if t.get("app") and t["app"] not in t.get("goal", ""):
+            errors.append(f"{name}: the goal does not name {t['app']}")
+        for path in list(t.get("files", {})) + list(t.get("expect_files", {})):
+            if path.startswith("/") or ".." in Path(path).parts:
+                errors.append(f"{name}: {path} leaves the scratch folder")
+    flows = sum(t.get("flow") in ("loop", "branch") for t in tasks)
+    if flows < 15:
+        errors.append(f"{flows} loop or branch tasks, need 15")
+    goals = [t.get("goal", "") for t in tasks]
+    for want in REQUIRED_GOALS:
+        if not any(want in g for g in goals):
+            errors.append(f"no task says {want!r}")
+    if not any(t.get("app") == "TextEdit" and "the word Format" in t.get("goal", "") for t in tasks):
+        errors.append("no TextEdit task whose text is a menu name")
+    return errors
+
+
+def log_metrics(entries):
+    """One run's numbers from the agent's JSONL; `missing` names absent stamps."""
+    turns = [e for e in entries if e.get("decision") == "turn"]
+    out = {"whole_ms": None, "first_action_ms": None, "turns": 0, "fresh": [], "context": [], "missing": []}
+    if not turns:
+        out["missing"].append("turn line")
+        return out
+    model = [t for t in turns if t.get("turn", 0) >= 1]
+    if not model:
+        out["missing"].append("model turn")
+    # Stamps keep their first value for the whole task; `done` is rewritten per turn.
+    stages = turns[-1].get("stages_ns", {})
+    need = ["text_in", "done"] + (["digest_ready", "first_token", "first_line"] if model else [])
+    acts = [e for e in entries if e.get("decision") == "allow" and e.get("tool") in MUTATING]
+    if acts:
+        need.append("first_action")
+    out["missing"] += [s for s in need if s not in stages]
+    if "text_in" in stages and "done" in stages:
+        out["whole_ms"] = (stages["done"] - stages["text_in"]) / 1e6
+        if acts:
+            # The turn line's wall clock and `done` are written together.
+            out["first_action_ms"] = acts[0]["ts"] - (turns[-1]["ts"] - out["whole_ms"])
+    out["turns"] = max(t.get("turn", 0) for t in turns)
+    for t in model:
+        u = t.get("usage") or {}
+        cached, new = u.get("cache_read", 0), u.get("input", 0) + u.get("cache_creation", 0)
+        if cached + new == 0:
+            out["missing"].append(f"usage of turn {t['turn']}")
+            continue
+        out["fresh"].append(new)
+        out["context"].append(cached + new)
+    return out
+
+
+def disturbance(before, after):
+    changed = []
+    if before["front"] != after["front"]:
+        changed.append(f"frontmost app {before['front_name']} -> {after['front_name']}")
+    if before["pointer"] != after["pointer"]:
+        changed.append(f"pointer {before['pointer']} -> {after['pointer']}")
+    return "; ".join(changed) or None
+
+
+def summarize(records):
+    """Per arm. Invalid runs (setup failed, vacuous check) measure nothing."""
+    arms = {}
+    for r in records:
+        arms.setdefault(r["arm"], []).append(r)
+    out = {}
+    for arm, rs in arms.items():
+        valid = [r for r in rs if not r.get("invalid")]
+        counted = [r for r in valid if r["counted"]]
+        s = {
+            "tasks": len({r["task"] for r in valid}),
+            "runs": len(valid),
+            "invalid": len(rs) - len(valid),
+            "success": sum(r["ok"] for r in valid) / len(valid) if valid else None,
+            "disturbed": sum(bool(r.get("disturbed")) for r in rs),
+            "missing": sorted({m for r in valid for m in r["missing"]}),
+            "load_max": max((r["load"] for r in rs), default=None),
+        }
+        for key in ("first_action_ms", "whole_ms", "turns"):
+            values = [r[key] for r in counted if r[key] is not None]
+            s[key] = (percentile(values, 50), percentile(values, 90))
+        for key in ("fresh", "context"):
+            values = [v for r in valid for v in r[key]]
+            s[key] = (percentile(values, 50), percentile(values, 90))
+        out[arm] = s
+    return out
+
+
+def misses(summary, targets=TARGETS, context_cap=CONTEXT_CAP):
+    out = []
+    if not summary:
+        out.append("no runs")
+    for arm, s in summary.items():
+        if not s["runs"]:
+            out.append(f"{arm}: no valid runs")
+        if s["invalid"]:
+            out.append(f"{arm}: {s['invalid']} invalid runs")
+        if s["disturbed"]:
+            out.append(f"{arm}: {s['disturbed']} runs moved the pointer or frontmost app")
+        if s["missing"]:
+            out.append(f"{arm}: missing stamps: {', '.join(s['missing'])}")
+        for key, cap in (("context", context_cap), ("fresh", FRESH_CAP)):
+            if s[key][1] is not None and s[key][1] > cap:
+                out.append(f"{arm}: p90 {key} tokens {s[key][1]} over {cap}")
+        for key, limits in targets.get(arm, {}).items():
+            for p, got, limit in zip(("p50", "p90"), s[key], limits):
+                if got is None:
+                    out.append(f"{arm}: no {key} {p}")
+                elif got > limit:
+                    out.append(f"{arm}: {key} {p} {got:.0f} over {limit}")
+        if arm == "lines" and s["success"] is not None and s["success"] < LINE_SUCCESS:
+            out.append(f"lines: success {s['success']:.1%} under {LINE_SUCCESS:.0%}")
+    return out
+
+
+def kill_check(records, ids):
+    """D10 exactly. Anything not measured 20 times is a STOP, never a PASS."""
+    valid = [r for r in records if not r.get("invalid")]
+    lines = [r for r in valid if r["arm"] == "lines"]
+    typed = [r for r in valid if r["arm"] == "typed-model"]
+    short = [i for i in ids if sum(r["task"] == i for r in lines) < KILL_RUNS]
+    success = sum(r["ok"] for r in lines) / len(lines) if lines else None
+    whole = [r["whole_ms"] for r in typed if r["counted"] and r["whole_ms"] is not None]
+    p50 = percentile(whole, 50)
+    reasons = []
+    if short:
+        reasons.append(f"{len(short)} of {len(ids)} tasks have under {KILL_RUNS} line runs: {', '.join(short[:5])}")
+    if success is None or success < LINE_SUCCESS:
+        reasons.append(f"success under {LINE_SUCCESS:.0%}")
+    if len(whole) < KILL_RUNS:
+        reasons.append(f"only {len(whole)} of {KILL_RUNS} counted '7 plus 1' runs")
+    if p50 is None or p50 > KILL_WHOLE_P50:
+        reasons.append(f"'7 plus 1' whole-task p50 over {KILL_WHOLE_P50} ms")
+    loads = [r["load"] for r in lines + typed]
+    numbers = {"success": success, "line_runs": len(lines), "whole_p50_ms": p50, "typed_runs": len(whole),
+               "load_p50": percentile(loads, 50), "load_max": max(loads, default=None)}
+    return ("STOP" if reasons else "PASS"), reasons, numbers
+
+
+def wait_load(read, sleep=time.sleep, clock=time.monotonic):
+    start = clock()
+    while True:
+        load = read()
+        if load < LOAD_MAX:
+            return load
+        if clock() - start >= 1800:
+            raise LoadHigh(f"1-minute load stayed at {load} for 30 minutes")
+        sleep(10)
+
+
+# this Mac
+
+def output(*command):
+    return subprocess.run(command, capture_output=True, text=True, timeout=10).stdout.strip()
+
+
+def load_1m():
+    return float(output("/usr/sbin/sysctl", "-n", "vm.loadavg").split()[1])
+
+
+class Point(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+
+def framework(name):
+    return ctypes.CDLL(f"/System/Library/Frameworks/{name}.framework/{name}")
+
+
+def pointer():
+    cg, cf = framework("CoreGraphics"), framework("CoreFoundation")
+    cg.CGEventCreate.restype = ctypes.c_void_p
+    cg.CGEventCreate.argtypes = [ctypes.c_void_p]
+    cg.CGEventGetLocation.restype = Point
+    cg.CGEventGetLocation.argtypes = [ctypes.c_void_p]
+    cf.CFRelease.argtypes = [ctypes.c_void_p]
+    event = cg.CGEventCreate(None)
+    at = cg.CGEventGetLocation(event)
+    cf.CFRelease(event)
+    return [at.x, at.y]
+
+
+def snapshot():
+    asn = output("/usr/bin/lsappinfo", "front")
+    if not asn:
+        raise Fatal("lsappinfo gives no frontmost app; the disturbance gate cannot run")
+    name = output("/usr/bin/lsappinfo", "info", "-only", "name", asn).split("=")[-1].strip('"')
+    return {"front": asn, "front_name": name, "pointer": pointer()}
+
+
+def finder_windows():
+    """On-screen Finder windows. Finder always runs, so pgrep says nothing about it."""
+    cg, cf = framework("CoreGraphics"), framework("CoreFoundation")
+    ref = ctypes.c_void_p
+    cg.CGWindowListCopyWindowInfo.restype = ref
+    cg.CGWindowListCopyWindowInfo.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+    cf.CFArrayGetCount.restype = ctypes.c_long
+    cf.CFArrayGetCount.argtypes = [ref]
+    cf.CFArrayGetValueAtIndex.restype = ref
+    cf.CFArrayGetValueAtIndex.argtypes = [ref, ctypes.c_long]
+    cf.CFDictionaryGetValue.restype = ref
+    cf.CFDictionaryGetValue.argtypes = [ref, ref]
+    cf.CFStringCreateWithCString.restype = ref
+    cf.CFStringCreateWithCString.argtypes = [ref, ctypes.c_char_p, ctypes.c_uint32]
+    cf.CFStringGetCString.argtypes = [ref, ctypes.c_char_p, ctypes.c_long, ctypes.c_uint32]
+    cf.CFNumberGetValue.argtypes = [ref, ctypes.c_int, ref]
+    cf.CFRelease.argtypes = [ref]
+    utf8, int32 = 0x08000100, 3
+    owner_key = cf.CFStringCreateWithCString(None, b"kCGWindowOwnerName", utf8)
+    layer_key = cf.CFStringCreateWithCString(None, b"kCGWindowLayer", utf8)
+    # on screen only, without desktop elements
+    windows = cg.CGWindowListCopyWindowInfo(1 | 16, 0)
+    if not windows:
+        raise Fatal("no window list; cannot tell whether the owner has a Finder window")
+    count = 0
+    for i in range(cf.CFArrayGetCount(windows)):
+        info = cf.CFArrayGetValueAtIndex(windows, i)
+        name, layer = ctypes.create_string_buffer(256), ctypes.c_int32(-1)
+        owner = cf.CFDictionaryGetValue(info, owner_key)
+        if owner and cf.CFStringGetCString(owner, name, 256, utf8) and name.value == b"Finder":
+            cf.CFNumberGetValue(cf.CFDictionaryGetValue(info, layer_key), int32, ctypes.byref(layer))
+            count += layer.value == 0
+    for made in (windows, owner_key, layer_key):
+        cf.CFRelease(made)
+    return count
+
+
+def app_open(app):
+    if app == "Finder":
+        return finder_windows() > 0
+    return subprocess.run(["/usr/bin/pgrep", "-x", app], capture_output=True).returncode == 0
+
+
+def write_scratch(files):
+    shutil.rmtree(SCRATCH, ignore_errors=True)
+    SCRATCH.mkdir(parents=True)
+    for name, content in files.items():
+        path = SCRATCH / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, dict):
+            path.write_bytes(make_pdf(content["pdf"]))
+        else:
+            path.write_text(content)
+
+
+def make_pdf(pages):
+    count = len(pages)
+    kids = " ".join(f"{4 + 2 * i} 0 R" for i in range(count))
+    objects = ["<</Type/Catalog/Pages 2 0 R>>", f"<</Type/Pages/Kids[{kids}]/Count {count}>>",
+               "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    for i, text in enumerate(pages):
+        stream = f"BT /F1 36 Tf 72 700 Td ({text}) Tj ET"
+        objects.append(f"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 3 0 R>>>>/Contents {5 + 2 * i} 0 R>>")
+        objects.append(f"<</Length {len(stream)}>>stream\n{stream}\nendstream")
+    body, offsets = "%PDF-1.4\n", []
+    for n, obj in enumerate(objects, 1):
+        offsets.append(len(body))
+        body += f"{n} 0 obj{obj}endobj\n"
+    xref = "".join(f"{o:010d} 00000 n \n" for o in offsets)
+    body += (f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n{xref}"
+             f"trailer<</Size {len(objects) + 1}/Root 1 0 R>>\nstartxref\n{len(body)}\n%%EOF\n")
+    return body.encode("ascii")
+
+
+def files_match(expected):
+    for name, content in expected.items():
+        path = SCRATCH / name
+        if content is False:
+            good = not path.exists()
+        elif content is None:
+            good = path.is_dir()
+        else:
+            good = path.is_file() and path.read_text(errors="replace").rstrip("\n") == content.rstrip("\n")
+        if not good:
+            return False
+    return True
+
+
+class Bench:
+    def __init__(self, args, tasks):
+        self.guard = args.guard
+        self.engine = shlex.split(args.engine)
+        for binary in (self.guard, self.engine[0]):
+            if not os.access(binary, os.X_OK):
+                raise Fatal(f"{binary} is not an executable; build it or pass --guard/--engine")
+        self.dir = WORK / f"run-{os.getpid()}"
+        self.dir.mkdir(parents=True, mode=0o700, exist_ok=True)
+        self.log = self.dir / "agent.jsonl"
+        self.policy = self.dir / "policy.json"
+        # Only the table's apps may be driven, so a stray `open "Mail"` is refused.
+        self.policy.write_text(json.dumps({"allow_apps": sorted({t["app"] for t in tasks}),
+                                           "deny_apps": ["Keychain Access", "Passwords", "Terminal"]}))
+        self.agent = None
+        self.records = []
+        self.skipped = {}
+        self.unsupported = []
+        for app in sorted({t["app"] for t in tasks}):
+            if app_open(app):
+                for t in tasks:
+                    if t["app"] == app:
+                        self.skipped[t["id"]] = f"{app} was already open"
+
+    def start_agent(self, arm):
+        self.stop_agent()
+        env = dict(os.environ, TANDEM_SUPPORT_DIR=str(self.dir), OCU_PLANNER_FORMAT=arm)
+        command = [self.guard, "agent", "--headless", "--policy", str(self.policy), "--log", str(self.log),
+                   "--", *self.engine]
+        with open(self.dir / "agent.err", "ab") as errors:
+            self.agent = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL,
+                                          stdout=subprocess.DEVNULL, stderr=errors)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and self.agent.poll() is None:
+            with socket.socket(socket.AF_UNIX) as s:
+                try:
+                    s.connect(str(self.dir / "control.sock"))
+                    return
+                except OSError:
+                    time.sleep(0.05)
+        raise Fatal(f"the agent did not start, see {self.dir / 'agent.err'}")
+
+    def stop_agent(self):
+        if self.agent:
+            self.agent.terminate()
+            try:
+                self.agent.wait(10)
+            except subprocess.TimeoutExpired:
+                self.agent.kill()
+                self.agent.wait()
+            self.agent = None
+
+    def steps(self, app, steps):
+        """One `ocu-guard run` batch on the app; returns (exit code, output)."""
+        batch = [{"tool": "start_session", "app": app, "keep_open": True}, *steps, {"tool": "end_session"}]
+        command = [self.guard, "run", "-", "--policy", str(self.policy), "--log", str(self.dir / "steps.jsonl"),
+                   "--", *self.engine]
+        try:
+            done = subprocess.run(command, input=json.dumps({"steps": batch}), capture_output=True,
+                                  text=True, timeout=150)
+        except subprocess.TimeoutExpired:
+            return 2, "ocu-guard run timed out"
+        return done.returncode, (done.stdout + done.stderr)[-600:]
+
+    def do(self, goal):
+        # A dead agent would make `do` start its own, with another log.
+        if self.agent.poll() is not None:
+            raise Fatal(f"the agent died, see {self.dir / 'agent.err'}")
+        offset = self.log.stat().st_size if self.log.exists() else 0
+        env = dict(os.environ, TANDEM_SUPPORT_DIR=str(self.dir))
+        started = time.monotonic()
+        try:
+            done = subprocess.run([self.guard, "do", goal], env=env, capture_output=True, text=True, timeout=150)
+            receipt = (done.stdout or done.stderr).strip()
+        except subprocess.TimeoutExpired:
+            receipt = "bench: do timed out"
+        wall = (time.monotonic() - started) * 1000
+        if "no planner model is connected" in receipt or receipt.startswith("busy"):
+            raise Fatal(f"the agent cannot run model tasks: {receipt}")
+        entries = []
+        if self.log.exists():
+            with open(self.log, "rb") as f:
+                f.seek(offset)
+                entries = [json.loads(line) for line in f if line.strip()]
+        return receipt, wall, entries
+
+    def quit(self, app):
+        if app == "Finder" or not app_open(app):
+            return
+        self.steps(app, [{"tool": "press_key", "keys": "cmd+q"}])
+        deadline = time.monotonic() + 5
+        while app_open(app):
+            if time.monotonic() > deadline:
+                # The bench launched this instance; nothing of the owner's is in it.
+                subprocess.run(["/usr/bin/pkill", "-x", app], capture_output=True)
+                return
+            time.sleep(0.2)
+
+    def run(self, task, arm, keep_app=False):
+        """One measured run; None when the owner has the app."""
+        app = task["app"]
+        load = wait_load(load_1m)
+        if not keep_app and app_open(app):
+            self.skipped[task["id"]] = f"{app} was opened during the bench"
+            return None
+        record = {"task": task["id"], "arm": arm, "load": load, "ok": False, "counted": False,
+                  "missing": [], "fresh": [], "context": [], "turns": 0, "whole_ms": None,
+                  "first_action_ms": None}
+        before = snapshot()
+        try:
+            self.measure(task, record)
+        finally:
+            if task["teardown"] and app_open(app):
+                code, text = self.steps(app, task["teardown"])
+                if code:
+                    record["teardown_error"] = text
+            if not keep_app:
+                self.quit(app)
+        record["disturbed"] = disturbance(before, snapshot())
+        if record["disturbed"]:
+            record["ok"] = record["counted"] = False
+        self.records.append(record)
+        state = record.get("invalid") or ("ok" if record["ok"] else "fail")
+        print(f"{arm:20} {task['id']:16} load {load:.2f}  {record['whole_ms'] or 0:7.0f} ms  {state}", flush=True)
+        return record
+
+    def measure(self, task, record):
+        app = task["app"]
+        write_scratch(task.get("files", {}))
+        if "open" in task:
+            target = task["open"] if ":" in task["open"] else str(SCRATCH / task["open"])
+            subprocess.run(["/usr/bin/open", "-g", "-a", app, target], check=True, capture_output=True, timeout=30)
+        code, text = self.steps(app, task["setup"])
+        if code:
+            record["invalid"] = f"setup failed: {text}"
+            return
+        expected = task.get("expect_files", {})
+        # A check that already passes before the task proves nothing.
+        code, text = self.steps(app, [dict(s, timeout_ms=0) for s in task["post"]])
+        if code == 2:
+            record["invalid"] = f"precheck failed: {text}"
+            return
+        if code == 0 and files_match(expected):
+            record["invalid"] = "vacuous: the post-condition holds before the task"
+            return
+        record["receipt"], record["do_wall_ms"], entries = self.do(task["goal"])
+        record.update(log_metrics(entries))
+        code, text = self.steps(app, task["post"])
+        record["ok"] = code == 0 and files_match(expected)
+        if not record["ok"]:
+            record["post_output"] = text
+        record["counted"] = record["ok"] and record["receipt"].startswith("ok ")
+
+    def typed_model(self, task, runs, hold):
+        arm = "typed-model" if hold else "typed-model-no-hold"
+        if task["id"] not in self.skipped and app_open(task["app"]):
+            self.skipped[task["id"]] = f"{task['app']} was opened during the bench"
+        if task["id"] in self.skipped:
+            return
+        self.start_agent("lines")
+        try:
+            if hold:
+                # Uncounted: it gives the agent its held session.
+                self.run(task, arm, keep_app=True)
+                self.records.pop()
+            counted = attempts = 0
+            while counted < runs and attempts < runs * 3 // 2:
+                if not hold:
+                    self.start_agent("lines")
+                    time.sleep(5)  # the planner pool warms up
+                record = self.run(task, arm, keep_app=True)
+                attempts += 1
+                counted += record["counted"]
+                if record["counted"] and record["first_action_ms"] is None:
+                    record["missing"].append("first_action")
+        finally:
+            self.stop_agent()
+            self.quit(task["app"])
+
+    def b3(self, tasks, runs, arms):
+        binary = Path(self.guard).read_bytes()
+        for arm in arms:
+            # Without this a guard that ignores the variable would score lines twice.
+            if arm != "lines" and b"OCU_PLANNER_FORMAT" not in binary:
+                self.unsupported.append(arm)
+                continue
+            self.start_agent(arm)
+            try:
+                for task in tasks:
+                    for _ in range(runs):
+                        if task["id"] in self.skipped:
+                            break
+                        self.run(task, arm)
+            finally:
+                self.stop_agent()
+
+
+def fmt(pair):
+    return "/".join("-" if v is None else f"{v:.0f}" for v in pair)
+
+
+def markdown(result):
+    lines = [f"# Tandem bench: {result['command']}", "",
+             f"Targets and caps: {'PASS' if not result['misses'] else 'MISSED'}", ""]
+    lines += [f"- {m}" for m in result["misses"]]
+    lines += ["", "Times in ms, p50/p90 over counted runs. Tokens p50/p90 over model turns.", "",
+              "| arm | tasks | runs | success | first action | whole task | turns | fresh tokens | context tokens | max load |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
+    for arm, s in result["summary"].items():
+        success = "-" if s["success"] is None else f"{s['success']:.1%}"
+        lines.append(f"| {arm} | {s['tasks']} | {s['runs']} | {success} | {fmt(s['first_action_ms'])} | "
+                     f"{fmt(s['whole_ms'])} | {fmt(s['turns'])} | {fmt(s['fresh'])} | {fmt(s['context'])} | {s['load_max']} |")
+    lines += ["", "## Skipped tasks", ""]
+    lines += [f"- {task}: {why}" for task, why in result["skipped"].items()] or ["none"]
+    lines += ["", "## Runs", "", "| arm | task | load | whole ms | result |", "|---|---|---|---|---|"]
+    for r in result["records"]:
+        state = r.get("invalid") or r.get("disturbed") or ("ok" if r["ok"] else "fail")
+        whole = "-" if r["whole_ms"] is None else f"{r['whole_ms']:.0f}"
+        lines.append(f"| {r['arm']} | {r['task']} | {r['load']:.2f} | {whole} | {state.splitlines()[0][:80].replace('|', '/')} |")
+    return "\n".join(lines) + "\n"
+
+
+def save(command, bench, targets, context_cap):
+    summary = summarize(bench.records)
+    found = misses(summary, targets, context_cap)
+    found += [f"{arm}: not run, the guard does not read OCU_PLANNER_FORMAT" for arm in bench.unsupported]
+    notes = []
+    if {"lines", "batch-json"} <= summary.keys():
+        a, b = summary["lines"]["success"], summary["batch-json"]["success"]
+        if a is not None and b is not None and b - a > 0.05:
+            notes.append(f"batch-json beats lines by {b - a:.1%}: D9.9 reopens the grammar")
+    result = {"command": command, "guard": bench.guard, "engine": bench.engine, "context_cap": context_cap,
+              "summary": summary, "misses": found, "notes": notes, "skipped": bench.skipped,
+              "records": bench.records}
+    out = ROOT / ".progress" / "bench"
+    out.mkdir(parents=True, exist_ok=True)
+    stem = out / f"{time.strftime('%Y%m%d-%H%M%S')}-{command}"
+    stem.with_suffix(".json").write_text(json.dumps(result, indent=1))
+    stem.with_suffix(".md").write_text(markdown(result))
+    print(f"results: {stem}.json {stem}.md")
+    for line in notes + [f"MISSED {m}" for m in found]:
+        print(line)
+    return result
+
+
+def selftest(tasks, targets):
+    failed = []
+
+    def check(name, good):
+        if not good:
+            failed.append(name)
+
+    for error in validate(tasks):
+        failed.append(f"task table: {error}")
+    check("percentile", percentile(list(range(1, 21)), 50) == 10 and percentile(list(range(1, 21)), 90) == 18)
+    check("percentile of none", percentile([], 50) is None)
+
+    stages = {"text_in": 0, "digest_ready": 1, "first_token": 2, "first_line": 3, "first_action": 4,
+              "done": 1_500_000_000}
+    turn = {"decision": "turn", "turn": 1, "ts": 10_000, "stages_ns": stages,
+            "usage": {"input": 100, "cache_read": 800, "cache_creation": 50, "output": 30}}
+    act = {"decision": "allow", "tool": "click", "ts": 9_400}
+    m = log_metrics([act, turn])
+    check("log metrics", (m["whole_ms"], m["first_action_ms"], m["turns"], m["fresh"], m["context"], m["missing"])
+          == (1500, 900, 1, [150], [950], []))
+    check("missing stamp", "first_token" in log_metrics([act, dict(turn, stages_ns={"text_in": 0, "done": 1})])["missing"])
+    check("missing usage", "usage of turn 1" in log_metrics([dict(turn, usage={})])["missing"])
+    check("no model turn", "model turn" in log_metrics([dict(turn, turn=0)])["missing"])
+    check("no turn line", log_metrics([act])["missing"] == ["turn line"])
+
+    def record(arm, task=TYPED_TASK, ok=True, whole=1500.0, context=950):
+        return {"task": task, "arm": arm, "ok": ok, "counted": ok, "load": 1.0, "missing": [], "turns": 1,
+                "whole_ms": whole, "first_action_ms": 900.0, "fresh": [150], "context": [context]}
+
+    good = [record("typed-model") for _ in range(20)]
+    found = misses(summarize(good), targets)
+    check(f"targets: {found}", not found)
+    check("slow run misses", misses(summarize([record("typed-model", whole=1700.0)]), TARGETS))
+    check("context cap", misses(summarize([record("typed-model", context=3001)]), TARGETS))
+    check("low success", misses(summarize([record("lines", ok=False)]), TARGETS))
+    check("invalid run", misses(summarize([dict(record("lines"), invalid="vacuous")]), TARGETS))
+    check("no records", misses(summarize([]), TARGETS))
+
+    here = {"front": "a", "front_name": "A", "pointer": [1.0, 2.0]}
+    check("still", disturbance(here, dict(here)) is None)
+    check("pointer moved", disturbance(here, dict(here, pointer=[1.0, 3.0])))
+    check("focus stolen", disturbance(here, dict(here, front="b", front_name="B")))
+    check("disturbed run fails", misses(summarize([dict(record("typed-model"), disturbed="pointer")]), TARGETS))
+
+    ids = [t["id"] for t in tasks]
+    full = [record("lines", task=i) for i in ids for _ in range(20)]
+    check("kill pass", kill_check(full + good, ids)[0] == "PASS")
+    check("kill slow", kill_check(full + [record("typed-model", whole=2501.0)] * 20, ids)[0] == "STOP")
+    cut = int(len(full) * 0.11)
+    worse = [record("lines", task=r["task"], ok=False) for r in full[:cut]] + full[cut:]
+    check("kill success", kill_check(worse + good, ids)[0] == "STOP")
+    check("kill incomplete", kill_check(full[20:] + good, ids)[0] == "STOP")
+    check("kill few typed", kill_check(full + good[:19], ids)[0] == "STOP")
+
+    loads, now = iter([9.0, 5.0, 3.0]), [0]
+    check("load wait", wait_load(lambda: next(loads), lambda s: None, lambda: 0) == 3.0)
+    try:
+        wait_load(lambda: 4.0, lambda s: now.__setitem__(0, now[0] + s), lambda: now[0])
+        check("load give up", False)
+    except LoadHigh:
+        check("load give up", now[0] == 1800)
+
+    for name in failed:
+        print(f"FAIL {name}")
+    print(f"selftest: {'FAIL' if failed else 'ok'} ({len(tasks)} tasks, "
+          f"{sum(t.get('flow') in ('loop', 'branch') for t in tasks)} loop or branch)")
+    return 1 if failed else 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["typed-model", "b3", "all", "kill-check", "selftest"])
+    parser.add_argument("--runs", type=int, default=20)
+    parser.add_argument("--no-hold", action="store_true", help="typed-model: restart the agent before each run")
+    parser.add_argument("--arm", action="append", choices=ARMS, help="b3: default both")
+    parser.add_argument("--only", help="b3: comma-separated task ids, to calibrate the table")
+    parser.add_argument("--tasks", type=Path, default=TASKS)
+    parser.add_argument("--guard", default=os.environ.get("OCU_GUARD", str(ROOT / "dist" / "ocu-guard")))
+    parser.add_argument("--engine", default=os.environ.get(
+        "OCU_ENGINE", f"{shlex.quote(str(ROOT / 'dist' / 'opencomputeruse'))} mcp"), help="engine command line")
+    parser.add_argument("--context-cap", type=int, default=CONTEXT_CAP)
+    parser.add_argument("--target", action="append", default=[], metavar="ARM.METRIC.P=MS",
+                        help="override a target, e.g. typed-model.whole_ms.p50=1")
+    parser.add_argument("--from", dest="saved", nargs="+", type=Path, help="kill-check: judge saved result files")
+    args = parser.parse_args()
+
+    targets = {arm: dict(t) for arm, t in TARGETS.items()}
+    for override in args.target:
+        try:
+            path, ms = override.split("=")
+            arm, metric, p = path.split(".")
+            pair = list(targets[arm][metric])
+            pair[("p50", "p90").index(p)] = float(ms)
+            targets[arm][metric] = tuple(pair)
+        except (ValueError, KeyError):
+            parser.error(f"bad --target {override}")
+
+    tasks = json.loads(args.tasks.read_text())["tasks"]
+    if args.command == "selftest":
+        return selftest(tasks, targets)
+    errors = validate(tasks)
+    if errors:
+        raise Fatal("task table: " + "; ".join(errors))
+    ids = [t["id"] for t in tasks]
+
+    result = None
+    if args.command != "kill-check" or not args.saved:
+        bench = Bench(args, tasks)
+        typed = next(t for t in tasks if t["id"] == TYPED_TASK)
+        chosen = tasks
+        if args.only:
+            wanted = args.only.split(",")
+            if set(wanted) - set(ids):
+                raise Fatal(f"unknown task ids: {', '.join(sorted(set(wanted) - set(ids)))}")
+            chosen = [t for t in tasks if t["id"] in wanted]
+        runs = KILL_RUNS if args.command == "kill-check" else args.runs
+        try:
+            if args.command == "typed-model":
+                bench.typed_model(typed, runs, not args.no_hold)
+            elif args.command == "b3":
+                bench.b3(chosen, runs, args.arm or ARMS)
+            elif args.command == "all":
+                bench.typed_model(typed, runs, True)
+                bench.typed_model(typed, runs, False)
+                bench.b3(chosen, runs, args.arm or ARMS)
+            else:
+                bench.typed_model(typed, runs, True)
+                bench.b3(chosen, runs, ["lines"])
+        finally:
+            bench.stop_agent()
+            result = save(args.command, bench, targets, args.context_cap)
+
+    if args.command != "kill-check":
+        return 1 if result["misses"] else 0
+    records = result["records"] if result else [r for f in args.saved for r in json.loads(f.read_text())["records"]]
+    verdict, reasons, numbers = kill_check(records, ids)
+    print(f"{verdict}  {json.dumps(numbers)}")
+    for reason in reasons:
+        print(f"  {reason}")
+    return 0 if verdict == "PASS" else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Fatal as error:
+        print(f"bench: {error}", file=sys.stderr)
+        sys.exit(2)
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as error:
+        print(f"bench: {error!r}", file=sys.stderr)
+        sys.exit(2)
+    except LoadHigh as error:
+        print(f"bench: {error}", file=sys.stderr)
+        sys.exit(3)
