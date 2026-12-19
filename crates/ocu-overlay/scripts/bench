@@ -40,7 +40,7 @@ FRESH_CAP = 1500
 LINE_SUCCESS = 0.90
 KILL_WHOLE_P50 = 2500
 KILL_RUNS = 20
-LOAD_MAX = 4.0
+LOAD_MAX = float(os.environ.get("TANDEM_BENCH_LOAD_MAX", "4"))
 TYPED_TASK = "calc-7p1"
 ARMS = ["lines", "batch-json"]
 MUTATING = {"click", "set_value", "element_action", "type_text", "press_key", "scroll", "drag", "choose_file"}
@@ -480,6 +480,9 @@ class Bench:
                 code, text = self.steps(app, task["teardown"])
                 if code:
                     record["teardown_error"] = text
+            if record.pop("files_pending", False) and record["ok"] and not files_match(task.get("expect_files", {})):
+                record["ok"] = record["counted"] = False
+                record["post_output"] = "saved files differ from expect_files"
             if not keep_app:
                 self.quit(app)
         record["disturbed"] = disturbance(before, snapshot())
@@ -512,7 +515,10 @@ class Bench:
         record["receipt"], record["do_wall_ms"], entries = self.do(task["goal"])
         record.update(log_metrics(entries))
         code, text = self.steps(app, task["post"])
-        record["ok"] = code == 0 and files_match(expected)
+        # A document saved by the teardown is compared after it.
+        later = task.get("files_after_teardown", False)
+        record["ok"] = code == 0 and (later or files_match(expected))
+        record["files_pending"] = later
         if not record["ok"]:
             record["post_output"] = text
         record["counted"] = record["ok"] and record["receipt"].startswith("ok ")
@@ -743,8 +749,12 @@ def main():
 
     if args.command != "kill-check":
         return 1 if result["misses"] else 0
-    records = result["records"] if result else [r for f in args.saved for r in json.loads(f.read_text())["records"]]
-    verdict, reasons, numbers = kill_check(records, ids)
+    saved = [result] if result else [json.loads(f.read_text()) for f in args.saved]
+    records = [r for s in saved for r in s["records"]]
+    # A task skipped to leave an owner's open app alone is reported, not judged.
+    skipped = {i for s in saved for i in s.get("skipped", {})}
+    verdict, reasons, numbers = kill_check(records, [i for i in ids if i not in skipped])
+    numbers["skipped"] = sorted(skipped)
     print(f"{verdict}  {json.dumps(numbers)}")
     for reason in reasons:
         print(f"  {reason}")
