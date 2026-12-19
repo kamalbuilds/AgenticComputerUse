@@ -1,0 +1,40 @@
+[e0] Window "Calculator" @(0,0 230x408) actions=raise
+  [e1] ScrollArea desc="Last Expression" @(10,58 210x30) actions=scrollleftbypage,scrollrightbypage,scrollupbypage,scrolldownbypage,name:copy
+target:0x0
+selector:(null)
+    [e2] StaticText "‎0.005‎×‎100" @(116,59 104x26)
+  [e3] ScrollArea desc="Edit field" @(10,86 210x42) actions=scrollleftbypage,scrollrightbypage,scrollupbypage,scrolldownbypage,name:copy
+target:0x0
+selector:(null)
+    [e4] StaticText "‎0.5" @(176,89 44x36)
+  [e5] Button desc="Delete" @(10,133 48x48) actions=press
+  [e6] Button desc="All Clear" @(64,133 48x48) actions=press
+  [e7] Button desc="Percent" @(118,133 48x48) actions=press
+  [e8] Button desc="Divide" @(172,133 48x48) actions=press
+  [e9] Button desc="7" @(10,187 48x48) actions=press
+  [e10] Button desc="8" @(64,187 48x48) actions=press
+  [e11] Button desc="9" @(118,187 48x48) actions=press
+  [e12] Button desc="Multiply" @(172,187 48x48) actions=press
+  [e13] Button desc="4" @(10,241 48x48) actions=press
+  [e14] Button desc="5" @(64,241 48x48) actions=press
+  [e15] Button desc="6" @(118,241 48x48) actions=press
+  [e16] Button desc="Subtract" @(172,241 48x48) actions=press
+  [e17] Button desc="1" @(10,295 48x48) actions=press
+  [e18] Button desc="2" @(64,295 48x48) actions=press
+  [e19] Button desc="3" @(118,295 48x48) actions=press
+  [e20] Button desc="Add" @(172,295 48x48) actions=press
+  [e21] Button desc="Change Sign" @(10,349 48x48) actions=press
+  [e22] Button desc="0" @(64,349 48x48) actions=press
+  [e23] Button desc="Point" @(118,349 48x48) actions=press
+  [e24] Button desc="Equals" @(172,349 48x48) actions=press
+  [e25] Toolbar @(0,0 230x52) actions=showmenu
+    [e26] Button desc="Show Sidebar" @(100,0 48x52) actions=increment,decrement,delete,showmenu,cancel,press
+    [e27] Button desc="Mode" @(182,0 44x52) actions=increment,decrement,delete,showmenu,cancel,press,name:move previous
+target:0x0
+selector:(null),name:remove from toolbar
+target:0x0
+selector:(null)
+  [e28] Button "CloseButton" @(18,18 16x16) actions=press
+  [e29] Button "ZoomButton" @(64,18 16x16) actions=press,showmenu disabled
+  [e30] Button "MinimizeButton" @(41,18 16x16) actions=press
+

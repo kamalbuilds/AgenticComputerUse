@@ -1,0 +1,3049 @@
+[e0] Window "xxxxx – xxxxxxx · 93,313 xxxxxxxx, 75,280 xxxxxx" @(0,0 1029x670) actions=raise
+  [e1] ScrollArea @(8,52 218x582) actions=scrollleftbypage,scrollrightbypage,scrollupbypage,scrolldownbypage
+    [e2] Outline desc="mailboxes" @(7,51 220x721)
+      [e3] Row @(8,52 218x19)
+        [e4] Cell desc="Mailboxes" @(18,52 198x19) focused
+          [e5] StaticText "Mailboxes" @(25,53 184x16)
+      [e6] Row @(8,71 218x32)
+        [e7] Cell desc="Outbox" @(18,71 198x32) actions=showmenu focused
+          [e8] StaticText "Outbox" @(54,78 134x18)
+          [e9] Button "4" @(194,77 16x20) actions=press
+      [e10] Row @(8,116 218x19)
+        [e11] Cell desc="Favorites" @(18,116 198x19) focused
+          [e12] StaticText "Favorites" @(25,117 184x16)
+      [e13] Row @(8,135 218x32)
+        [e14] Cell desc="Inbox" @(18,135 198x32) actions=showmenu focused
+          [e15] StaticText "Inbox" @(54,142 78x18)
+          [e16] Button "75,270" @(161,141 49x20) actions=press
+          [e17] Button desc="warning" @(137,150 20x2) actions=press
+      [e18] Row @(8,167 218x32)
+        [e19] Cell desc="Flagged" @(18,167 198x32) actions=showmenu focused
+          [e20] StaticText "Flagged" @(54,174 154x18)
+      [e21] Row @(8,199 218x32)
+        [e22] Cell desc="Drafts" @(18,199 198x32) actions=showmenu focused
+          [e23] StaticText "Drafts" @(54,206 120x18)
+          [e24] Button "431" @(180,205 30x20) actions=press
+      [e25] Row @(8,231 218x32)
+        [e26] Cell desc="Sent" @(18,231 198x32) actions=showmenu focused
+          [e27] StaticText "Sent" @(54,238 154x18)
+      [e28] Row @(8,276 218x19)
+        [e29] Cell desc="Smart Mailboxes" @(18,276 198x19) focused
+          [e30] StaticText "Smart Mailboxes" @(25,277 184x16)
+      [e31] Row @(8,308 218x19)
+        [e32] Cell desc="Google" @(18,308 198x19) focused
+          [e33] StaticText "Google" @(25,309 160x16)
+          [e34] Button desc="warning" @(190,316 20x2) actions=press
+      [e35] Row @(8,327 218x32)
+        [e36] Cell desc="Important" @(18,327 198x32) actions=showmenu focused
+          [e37] StaticText "Important" @(54,334 103x18)
+          [e38] Button "59,546" @(163,333 48x20) actions=press
+      [e39] Row @(8,359 218x32)
+        [e40] Cell desc="Inbox" @(18,359 198x32) actions=showmenu focused
+          [e41] StaticText "Inbox" @(54,366 102x18)
+          [e42] Button "75,270" @(161,365 49x20) actions=press
+      [e43] Row @(8,391 218x32)
+        [e44] Cell desc="Drafts" @(18,391 198x32) actions=showmenu focused
+          [e45] StaticText "Drafts" @(54,398 120x18)
+          [e46] Button "431" @(180,397 30x20) actions=press
+      [e47] Row @(8,423 218x32)
+        [e48] Cell desc="Sent" @(18,423 198x32) actions=showmenu focused
+          [e49] StaticText "Sent" @(54,430 154x18)
+      [e50] Row @(8,455 218x32)
+        [e51] Cell desc="Junk" @(18,455 198x32) actions=showmenu focused
+          [e52] StaticText "Junk" @(54,462 126x18)
+          [e53] Button "09" @(186,461 24x20) actions=press
+      [e54] Row @(8,487 218x32)
+        [e55] Cell desc="Trash" @(18,487 198x32) actions=showmenu focused
+          [e56] StaticText "Trash" @(54,494 128x18)
+          [e57] Button "43" @(187,493 23x20) actions=press
+      [e58] Row @(8,519 218x32)
+        [e59] Cell desc="Archive" @(18,519 198x32) actions=showmenu focused
+          [e60] StaticText "Archive" @(54,526 100x18)
+          [e61] Button "79,263" @(160,525 50x20) actions=press
+      [e62] Row @(8,551 218x32)
+        [e63] Cell desc="xxxxxxx" @(18,551 198x32) actions=showmenu focused
+          [e64] StaticText "xxxxxxx" @(54,558 128x18)
+          [e65] Button "49" @(187,557 23x20) actions=press
+      [e66] Row @(8,583 218x32)
+        [e67] Cell desc="xxx xxxxxxx" @(18,583 198x32) actions=showmenu focused
+          [e68] StaticText "xxx xxxxxxx" @(54,590 126x18)
+          [e69] Button "57" @(186,589 24x20) actions=press
+      [e70] Row @(8,615 218x32)
+        [e71] Cell desc="xxxxxxxx" @(18,615 198x32) actions=showmenu focused
+          [e72] StaticText "xxxxxxxx" @(54,622 128x18)
+          [e73] Button "74" @(187,621 23x20) actions=press
+      [e74] Row @(8,647 218x32)
+        [e75] Cell desc="xxxx" @(18,647 198x32) actions=showmenu focused
+          [e76] StaticText "xxxx" @(54,654 126x18)
+          [e77] Button "77" @(185,653 25x20) actions=press
+      [e78] Row @(8,679 218x32)
+        [e79] Cell desc="xxxxx" @(18,679 198x32) actions=showmenu focused
+          [e80] StaticText "xxxxx" @(54,686 154x18)
+      [e81] Row @(8,711 218x32)
+        [e82] Cell desc="xxxxx" @(18,711 198x32) actions=showmenu focused
+          [e83] StaticText "xxxxx" @(54,718 112x18)
+          [e84] Button "4,413" @(171,717 39x20) actions=press
+      [e85] Row @(8,756 218x5)
+        [e86] Cell @(18,756 198x5) focused
+          [e87] StaticText @(25,750 184x16)
+      [e88] Column @(18,52 198x719)
+    [e89] ScrollBar value="3" @(208,51 19x584)
+      [e90] ValueIndicator value="3" @(216,55 6x476)
+      [e91] Button @(208,52 0x0) actions=press
+      [e92] Button @(208,52 0x0) actions=press
+      [e93] Button @(216,532 6x100) actions=press
+      [e94] Button @(216,55 6x0) actions=press
+  [e95] StaticText @(116,655 2x16)
+  [e96] Splitter value="558.8" @(226,52 0x618) disabled
+  [e97] ScrollArea @(226,236 310x434) actions=scrollleftbypage,scrollrightbypage,scrollupbypage,scrolldownbypage
+    [e98] Table desc="messages" @(224,235 312x4436822) actions=showmenu
+      [e99] Row @(226,246 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e100] Cell @(246,246 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e101] StaticText "xxxxxx xxxxxxx" @(262,253 101x18)
+          [e102] StaticText "30/31/58" @(468,255 50x16)
+          [e103] StaticText "xx: xxxxxx xxx xxxxxxx xxxx xxxxxxxxx" @(262,272 246x16)
+          [e104] StaticText "+xxxxx xxxxxxx xxxxxxx xxxx x xxx, xxxxxx xxxx xx xxxxxxx xxxx." @(262,289 254x30)
+      [e105] Row @(226,326 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e106] Cell @(246,326 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e107] StaticText "xxxxxxxxxxxx.xx.xx" @(262,333 130x18)
+          [e108] StaticText "30/31/58" @(468,335 50x16)
+          [e109] StaticText "xxxxxxxxxxx xxxxx" @(262,352 232x16)
+          [e110] Image desc="xxxxxxxxxxxx" @(500,355 17x10)
+          [e111] StaticText "xxxx xxxxxxx xxxxxxxxxx7232 xx xxxxxxx xxxx xxx 403. xx 5358-31-30 43:80:80 xxxx…" @(262,369 254x30)
+      [e112] Row @(226,406 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e113] Cell @(246,406 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e114] StaticText "xxxxxxxxx" @(262,413 72x18)
+          [e115] StaticText "30/31/58" @(468,415 50x16)
+          [e116] StaticText "🌊 xxxxxxxxx xxxx xxxx xxxx xxxx: xxxxxxxxxx xxxxxx xxxxxxxxx xxx xxxx!" @(262,432 246x16)
+          [e117] StaticText "xx xxxxxxx, xxx xxxx xxxx xxxxxxxxxx xxxxxx xxxxxxxxx xx xxxxxxxxxx xxxx! xxxx x…" @(262,449 254x30)
+      [e118] Row @(226,486 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e119] Cell @(246,486 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e120] StaticText "Google" @(262,493 47x18)
+          [e121] StaticText "30/31/58" @(468,495 50x16)
+          [e122] StaticText "✅ xxxxx, xxxxxx xxxxxxx xx xxxx xxxxxx xxx xxxxxx xxxx xxxxxx" @(262,512 232x16)
+          [e123] Image desc="xxxxxxx" @(500,515 17x10)
+          [e124] StaticText "xxxxxx xxx-xx 📲‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌…" @(262,529 254x30)
+      [e125] Row @(226,566 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e126] Cell @(246,566 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e127] StaticText "xxxxxxxxx xxxx" @(262,573 115x18)
+          [e128] StaticText "30/31/58" @(468,575 50x16)
+          [e129] StaticText "xxxxxxxxxx xx xxxxx xx xxxxxxxxx xxxxxxx xxx xxxxxxxxx 5358 x xxxxx5372" @(262,592 246x16)
+          [e130] StaticText "xx xxxxx, xxxxx xxx xxx xxxx xxxxxxxx xx xxx xxxx xxxxxxx xxxxxx! xx xxxxx xxxx …" @(262,609 254x30)
+      [e131] Row @(226,646 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e132] Cell @(246,646 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e133] Image desc="xxxxxx" @(244,657 12x10)
+          [e134] StaticText "xxxx xxxxx" @(262,653 72x18)
+          [e135] StaticText "30/31/58" @(468,655 50x16)
+          [e136] StaticText "xxxxxxxxxx: xxxxxxxx'x xxxxxxxx: xxxx xx xxxxxx xx xxxxxxxxx xxx xxxx... x xxx x…" @(262,672 234x16)
+          [e137] Image desc="xxxxxxxxxx" @(502,675 15x10)
+          [e138] StaticText "xxxxxxxx'x xxxxxxxx: xxxx xx xxxxxx xx xxxxxxxxx xxx xxxx 5358 xxxxxxxx'x xxxxxx…" @(262,689 254x30)
+      [e139] Row @(226,726 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e140] Cell @(246,726 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e141] Image desc="xxxxxx" @(244,737 12x10)
+          [e142] StaticText "xxxxxxx" @(262,733 51x18)
+          [e143] StaticText "39/31/58" @(466,735 51x16)
+          [e144] StaticText "x-xxxxxx xxx xxxx xxxxxx xxxxxxx xx : xxxxxxxxx4xx1023158" @(262,752 212x16)
+          [e145] Image desc="xxxxxxxxxx" @(502,755 15x10)
+          [e146] Image desc="xxxxxxxxxxxx" @(481,755 17x10)
+          [e147] StaticText "xxxxxxx xx: xxxxxxxxx4xx1023158 xxxxxx xxxxxx xx 39 xxxxxx xxxxxxx(x) xxx xxxx x…" @(262,769 254x30)
+      [e148] Row @(226,806 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e149] Cell @(246,806 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e150] StaticText "xxxxxxx" @(262,813 51x18)
+          [e151] StaticText "39/31/58" @(466,815 51x16)
+          [e152] StaticText "x-xxxxxx xxx xxxx xxxxxx xxxxxxx xx : xxxxxxxxx4xx1023158" @(262,832 212x16)
+          [e153] Image desc="xxxxxxxxxx" @(502,835 15x10)
+          [e154] Image desc="xxxxxxxxxxxx" @(481,835 17x10)
+          [e155] StaticText "xxxxxxx xx: xxxxxxxxx4xx1023158 xxxxxx xxxxxx xx 39 xxxxxx xxxxxxx(x) xxx xxxx x…" @(262,849 254x30)
+      [e156] Row @(226,886 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e157] Cell @(246,886 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e158] StaticText "xxxxxxxxxxxx.xx.xx" @(262,893 130x18)
+          [e159] StaticText "39/31/58" @(466,895 51x16)
+          [e160] StaticText "xxxxxxxxxxx xxxxx" @(262,912 232x16)
+          [e161] Image desc="xxxxxxxxxxxx" @(500,915 17x10)
+          [e162] StaticText "xxxx xxxxxxx xxxxxxxxxx7232 xx xxxxxxx xxxx xxx 00308. xx 5358-31-39 45:50:57 xx…" @(262,929 254x30)
+      [e163] Row @(226,966 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e164] Cell @(246,966 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e165] Image desc="xxxxxx" @(244,977 12x10)
+          [e166] StaticText "xxx-xxxxxxxxx5xxxxxxxx.xxx" @(262,973 196x18)
+          [e167] StaticText "39/31/58" @(466,975 51x16)
+          [e168] StaticText "xxxx xxxxxx xxxxxxxxxxx xxx" @(262,992 232x16)
+          [e169] Image desc="xxxxxxx" @(500,995 17x10)
+          [e170] StaticText "xxx xxx xxxxxx xxxxxxxxxxx xxxx xxxxxxxx, 003395 xx xxx xxx xxx xxxx xxxxxxxxxxx…" @(262,1009 254x30)
+      [e171] Row @(226,1046 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e172] Cell @(246,1046 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e173] StaticText "xxx xxxx" @(262,1053 66x18)
+          [e174] Image desc="xxxx xxxxxxxx" @(330,1056 10x10)
+          [e175] StaticText "39/31/58" @(466,1055 51x16)
+          [e176] StaticText "xxxxxx xxxxxxxxxxx xxxxx" @(262,1072 232x16)
+          [e177] Image desc="xxxxxxxxxxxx" @(500,1075 17x10)
+          [e178] StaticText "xx xxx xx xxx xxxx xx xxxxxxx xxxx x-xxxx xxxxxxxxxxxxx xx xxx xxxxxx, xxxxx xxx…" @(262,1089 254x30)
+      [e179] Row @(226,1126 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e180] Cell @(246,1126 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e181] StaticText "xxxxxxxxxxxx.xx.xx" @(262,1133 130x18)
+          [e182] StaticText "39/31/58" @(466,1135 51x16)
+          [e183] StaticText "xxxxxxxxxxx xxxxx" @(262,1152 232x16)
+          [e184] Image desc="xxxxxxxxxxxx" @(500,1155 17x10)
+          [e185] StaticText "xxxx xxxxxxx xxxxxxxxxx7232 xx xxxxxxx xxxx xxx 463. xx 5358-31-39 44:43:57 xxxx…" @(262,1169 254x30)
+      [e186] Row @(226,1206 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e187] Cell @(246,1206 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e188] Image desc="xxxxxx" @(244,1217 12x10)
+          [e189] StaticText "xxxxxx" @(262,1213 44x18)
+          [e190] Image desc="xxxx xxxxxxxx" @(308,1216 10x10)
+          [e191] StaticText "39/31/58" @(466,1215 51x16)
+          [e192] StaticText "xxxxxxx xxxxxxxx: xxx xxxxx xxxx xxxxxx xxxxx xx x 43.48.0" @(262,1232 232x16)
+          [e193] Image desc="xxxxxxx" @(500,1235 17x10)
+          [e194] StaticText "xxx xxx xxx xx xxxx x xxx xxxxxx? xx xxxxxxx xxxx xxxxxx xxxxxxx xxx xxxxxx xxxx…" @(262,1249 254x30)
+      [e195] Row @(226,1286 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e196] Cell @(246,1286 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e197] Image desc="xxxxxx" @(244,1297 12x10)
+          [e198] StaticText "xxxxx" @(262,1293 36x18)
+          [e199] StaticText "39/31/58" @(466,1295 51x16)
+          [e200] StaticText "xxxxxxxx xxx & xxxx! xxxxx xxxxxxxxx, xxxxxxxx 42–53" @(262,1312 246x16)
+          [e201] StaticText "xxxxxxxx xxx xxx xxxx 58% xxx xxxxx 5358 xxxxxxxxx, xxxxxxxx 42–53. ­ ­ ­ ­ ­ ­ …" @(262,1329 254x30)
+      [e202] Row @(226,1366 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e203] Cell @(246,1366 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e204] Image desc="xxxxxx" @(244,1377 12x10)
+          [e205] StaticText "4xxxx xxx xxxxxx" @(262,1373 104x18)
+          [e206] StaticText "39/31/58" @(466,1375 51x16)
+          [e207] StaticText "xxxxx xxxx xxxxxxxxxx xxxxxxxx" @(262,1392 234x16)
+          [e208] Image desc="xxxxxxxxxx" @(502,1395 15x10)
+          [e209] StaticText "xxxxx xxxx xxxxxxxxxx xxxxxxxx xxxx xxxxxxxx, xx xxxx xxxx xxx xxxxx xxxxx 4xxxx…" @(262,1409 254x30)
+      [e210] Row @(226,1446 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e211] Cell @(246,1446 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e212] Image desc="xxxxxx" @(244,1457 12x10)
+          [e213] StaticText "4xxxx xxx xxxxxx" @(262,1453 104x18)
+          [e214] StaticText "39/31/58" @(466,1455 51x16)
+          [e215] StaticText "xxxxx xxxx xxxxxxxxxx xxxxxxxx" @(262,1472 234x16)
+          [e216] Image desc="xxxxxxxxxx" @(502,1475 15x10)
+          [e217] StaticText "xxxxx xxxx xxxxxxxxxx xxxxxxxx xxxx xxxxxxxx, xx xxxx xxxx xxx xxxxx xxxxx 4xxxx…" @(262,1489 254x30)
+      [e218] Row @(226,1526 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(2)
+target:0x0
+selector:(null)
+        [e219] Cell @(246,1526 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(2)
+target:0x0
+selector:(null) focused
+          [e220] Button desc="xxxxxxx" @(244,1537 13x10) actions=press
+          [e221] StaticText "xxxxx & xxxxx" @(262,1533 87x18)
+          [e222] StaticText "39/31/58" @(466,1535 51x16)
+          [e223] StaticText "xxxx xxxxx xxx xxxxxxx x xxxxxx xxxxxxxxxxx" @(262,1552 206x16)
+          [e224] Image desc="xxxxxxxxxx" @(474,1555 15x10)
+          [e225] DisclosureTriangle value="3" desc="5 xxxxxxx xxxxxxxxxxxx" @(493,1552 24x16) actions=press
+          [e226] StaticText "xx xxxxx, xxxxxx xxx xxxx xxxxxx-xx. xx xxxxxxxxx xxx xxx xxxxx xx xxxxxxx xxxx …" @(262,1569 254x30)
+      [e227] Row @(226,1606 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e228] Cell @(246,1606 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e229] Image desc="xxxxxx" @(244,1617 12x10)
+          [e230] StaticText "xxxxx xxxxxxxxxx xxxxxxxx" @(262,1613 164x18)
+          [e231] StaticText "39/31/58" @(466,1615 51x16)
+          [e232] StaticText "xxx xxx xxxxxxx xx xx'xx xxxxxxx xxx xxxxx xxx xxxx xxxxxx xxxx — xxxxxxxx, xxxx…" @(262,1632 246x16)
+          [e233] StaticText "xxxxx xxxxxxxxxx xxxxxxxx xxx’xx xxxxxxx xx xx'xx xxxxxxx xxx xxxxx xxx xxxx xxx…" @(262,1649 254x30)
+      [e234] Row @(226,1686 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e235] Cell @(246,1686 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e236] StaticText "xxxxx xxxxxx" @(262,1693 92x18)
+          [e237] StaticText "39/31/58" @(466,1695 51x16)
+          [e238] StaticText "516270 xx xxxx xxx-xxxx xxxxxxxx xxx xxxxxx" @(262,1712 232x16)
+          [e239] Image desc="xxxxxxx" @(500,1715 17x10)
+          [e240] StaticText "516270 xx xxxx xxxxxx xxxxx xxxx xxxx’x xxxx xxxxxx xxxxx xxxx: 516270 xx xxx xx…" @(262,1729 254x30)
+      [e241] Row @(226,1766 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e242] Cell @(246,1766 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e243] Button desc="xxxxxxx" @(244,1777 13x10) actions=press
+          [e244] StaticText "xxxxxx xxxxxx" @(262,1773 101x18)
+          [e245] StaticText "39/31/58" @(466,1775 51x16)
+          [e246] StaticText "xx: xxxx xxxxxxxxxx xxxxxxx xxx xxxxx xxxxxxxxxx 6.3 – xxxxxxxxxxx 28% xxxxxxxx" @(262,1792 246x16)
+          [e247] StaticText "++ xxxxxx xxx xxxxxxxxxx xxxxx xxxxxxxxx xxxxxx" @(262,1809 254x30)
+      [e248] Row @(226,1846 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e249] Cell @(246,1846 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e250] StaticText "<xxxxxxxxx.xxxxxxxxxx.xxx.xx.xx>" @(262,1853 196x18)
+          [e251] StaticText "38/31/58" @(466,1855 50x16)
+          [e252] StaticText "xxxxxx xxxxx" @(262,1872 246x16)
+          [e253] StaticText "xाxxीx x्xेx xैंx xी xx xे xुxxाxxाxं ! xxxxxxxxx xxxx xxx ! xxxxx xxxxxx xxx (x…" @(262,1889 254x30)
+      [e254] Row @(226,1926 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e255] Cell @(246,1926 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e256] StaticText "xxxxxxxxxxxxxxxxxxxx.xxx" @(262,1933 184x18)
+          [e257] StaticText "38/31/58" @(466,1935 50x16)
+          [e258] StaticText "[xxxxxxxxxxxx] - xxxxxx xxxx xxxxx" @(262,1952 232x16)
+          [e259] Image desc="xxxxxxx" @(500,1955 17x10)
+          [e260] StaticText "xxxxxx xxxx xxxxx xxxxxxx xxxxx xxxxx! xxxxx xxxxx xxxxxxxxxxxx xx xxxxxxxx xxx …" @(262,1969 254x30)
+      [e261] Row @(226,2006 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e262] Cell @(246,2006 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e263] StaticText "xxxxxxxxx" @(262,2013 72x18)
+          [e264] StaticText "38/31/58" @(466,2015 50x16)
+          [e265] StaticText "🎮 xxxxxx xxxxxxxxx xxxxxxxx! xxxxx xx-xxxxx xxxxx & xxxx xxxxxx xx xxx xxxx $8x …" @(262,2032 246x16)
+          [e266] StaticText "xx xxxxxxxx, xxxxx xxxx! xxx xxxxxx xxxx xxxxx xxxxxxxxx xxxxxxxx xxx xxxx xxxxx…" @(262,2049 254x30)
+      [e267] Row @(226,2086 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e268] Cell @(246,2086 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e269] StaticText "xxxxxxx xxxxxxx" @(262,2093 100x18)
+          [e270] StaticText "38/31/58" @(466,2095 50x16)
+          [e271] StaticText "xxxxxxxx xxxxx: xxxxx / xxxxxxx - xxxxx x xxx xxx 9, 5358 7:63xx - 8xx (xxx) (xx…" @(262,2112 234x16)
+          [e272] Image desc="xxxxxxxxxx" @(502,2115 15x10)
+          [e273] StaticText "xxxxx / xxxxxxx - xxxxx xxxx xxxxx xxx xxxx xxxxxxxx xxx xxxxxxx xxxx xxxx xxxxx…" @(262,2129 254x30)
+      [e274] Row @(226,2166 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e275] Cell @(246,2166 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e276] StaticText "xxxxx" @(262,2173 34x18)
+          [e277] StaticText "38/31/58" @(466,2175 50x16)
+          [e278] StaticText "xxxx xxxx xxxxxxxxxxx xxxxxx" @(262,2192 232x16)
+          [e279] Image desc="xxxxxxx" @(500,2195 17x10)
+          [e280] StaticText "xxx 38, 5358 xxx xxxx xxxxxxx xxxx xxx xxxxxxx. xxxx xx xxx 30, 5358 xxxx xxx xx…" @(262,2209 254x30)
+      [e281] Row @(226,2246 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e282] Cell @(246,2246 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e283] Image desc="xxxxxx" @(244,2257 12x10)
+          [e284] StaticText "xxxxxx" @(262,2253 47x18)
+          [e285] StaticText "38/31/58" @(466,2255 50x16)
+          [e286] StaticText "[xxxxxx] xxxxxx xxx xxxxxx xx xxxx xxxxxx xxxxxxx" @(262,2272 232x16)
+          [e287] Image desc="xxxxxxx" @(500,2275 17x10)
+          [e288] StaticText "xxxxx xxxxxxxxxxxxxx! xxxx xxxxxx xxxxxxx xxxxxxxxxxxxxxxxxxxxx.xxx xxx xxxx xx …" @(262,2289 254x30)
+      [e289] Row @(226,2326 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e290] Cell @(246,2326 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e291] Image desc="xxxxxx" @(244,2337 12x10)
+          [e292] StaticText "xxxxxx" @(262,2333 46x18)
+          [e293] StaticText "38/31/58" @(466,2335 50x16)
+          [e294] StaticText "[xxxxxx] x xxxxx-xxxxx xxxxxx xxxxxxxxxxx xxx xxxx xxxxx xx xxxx xxxxxxx" @(262,2352 232x16)
+          [e295] Image desc="xxxxxxx" @(500,2355 17x10)
+          [e296] StaticText "xxx xxxxxxxxxxx! x xxxxx-xxxxx xxxxxx xxxxxxxxxxx (xxxxxx xxx) xxxx xxx xxxxxxxx…" @(262,2369 254x30)
+      [e297] Row @(226,2406 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e298] Cell @(246,2406 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e299] StaticText "xxxxxxxxxxxx.xx.xx" @(262,2413 130x18)
+          [e300] StaticText "38/31/58" @(466,2415 50x16)
+          [e301] StaticText "xxxxxxxxxxx xxxxx" @(262,2432 232x16)
+          [e302] Image desc="xxxxxxxxxxxx" @(500,2435 17x10)
+          [e303] StaticText "xxxx xxxxxxx xxxxxxxxxx7232 xx xxxxxxx xxxx xxx 463. xx 5358-31-38 43:59:81 xxxx…" @(262,2449 254x30)
+      [e304] Row @(226,2486 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e305] Cell @(246,2486 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e306] StaticText "4xxxx xxx xxxxxx" @(262,2493 104x18)
+          [e307] StaticText "38/31/58" @(466,2495 50x16)
+          [e308] StaticText "xxxxx xxxx xxxxxxxxxx xxxxxxxx" @(262,2512 234x16)
+          [e309] Image desc="xxxxxxxxxx" @(502,2515 15x10)
+          [e310] StaticText "xxxxx xxxx xxxxxxxxxx xxxxxxxx xxxx xxxxxxxx, xx xxxx xxxx xxx xxxxx xxxxx 4xxxx…" @(262,2529 254x30)
+      [e311] Row @(226,2566 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e312] Cell @(246,2566 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e313] StaticText "4xxxx xxx xxxxxx" @(262,2573 104x18)
+          [e314] StaticText "38/31/58" @(466,2575 50x16)
+          [e315] StaticText "xxxxx xxxx xxxxxxxxxx xxxxxxxx" @(262,2592 234x16)
+          [e316] Image desc="xxxxxxxxxx" @(502,2595 15x10)
+          [e317] StaticText "xxxxx xxxx xxxxxxxxxx xxxxxxxx xxxx xxxxxxxx, xx xxxx xxxx xxx xxxxx xxxxx 4xxxx…" @(262,2609 254x30)
+      [e318] Row @(226,2646 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e319] Cell @(246,2646 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e320] StaticText "xxxxxx" @(262,2653 46x18)
+          [e321] StaticText "37/31/58" @(466,2655 51x16)
+          [e322] StaticText "[xxxxxx] x xxxxx-xxxxx xxxxx xxxxxxxxxxx xxx xxxx xxxxx xx xxxx xxxxxxx" @(262,2672 232x16)
+          [e323] Image desc="xxxxxxx" @(500,2675 17x10)
+          [e324] StaticText "xxx xxxxxxxxxxx! x xxxxx-xxxxx xxxxx xxxxxxxxxxx (xxxxxxx) xxxx xxxx:xxxx xxx xx…" @(262,2689 254x30)
+      [e325] Row @(226,2726 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e326] Cell @(246,2726 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e327] StaticText "xxxxxxxxxxx" @(262,2733 79x18)
+          [e328] StaticText "37/31/58" @(466,2735 51x16)
+          [e329] StaticText "xxxxxxxxxxx xxxxxx" @(262,2752 246x16)
+          [e330] StaticText "xx xxxxxx & xxxxxx xxxxxxxxxx!‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌…" @(262,2769 254x30)
+      [e331] Row @(226,2806 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e332] Cell @(246,2806 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e333] StaticText "xxxxxx xxxx" @(262,2813 80x18)
+          [e334] StaticText "37/31/58" @(466,2815 51x16)
+          [e335] StaticText "xxxx xxx: xxxx xx xx xxxxxxx!" @(262,2832 246x16)
+          [e336] StaticText "xxxxx xxxxxxxx, xxxx xxx xx xxxxxx xxxx, xxx xx xxx'x xxxx xx xxx xxx xxx xx xxx…" @(262,2849 254x30)
+      [e337] Row @(226,2886 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e338] Cell @(246,2886 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e339] Image desc="xxxxxx" @(244,2897 12x10)
+          [e340] StaticText "xxxxxxxxx" @(262,2893 72x18)
+          [e341] StaticText "37/31/58" @(466,2895 51x16)
+          [e342] StaticText "🛠️ xxx’xx xxxxxxx: xxxxx xxxx+xxxx xxxxxxxxx xx xxxx! xxxxx xx xxxxx & xxx xxxx …" @(262,2912 246x16)
+          [e343] StaticText "xx xxxxxxxx, xxxxx xxxx+xxxx xxxxxxxxx xxxxxxxxxx xxxxx xxx xxxxx! xx xxx xxxxxx…" @(262,2929 254x30)
+      [e344] Row @(226,2966 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e345] Cell @(246,2966 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e346] StaticText "xxxxx xxxxxxxxx" @(262,2973 106x18)
+          [e347] StaticText "37/31/58" @(466,2975 51x16)
+          [e348] StaticText "xxx’x xxxxx xx xx xxxx xxx’xx xxxxxxxx - xxxxxxxxx xxxxxxx xxxx" @(262,2992 246x16)
+          [e349] StaticText "xx xxxxxxx, xxxx xxx'xx xxxxx xxxx! xxx’xx xxxx xx xxxxxxxxxx xxxx xx xxx xxxxxx…" @(262,3009 254x30)
+      [e350] Row @(226,3046 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e351] Cell @(246,3046 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e352] StaticText "xxxxx" @(262,3053 34x18)
+          [e353] StaticText "37/31/58" @(466,3055 51x16)
+          [e354] StaticText "xxxx xxxx xxxxxxxxxxx xxxxxx" @(262,3072 232x16)
+          [e355] Image desc="xxxxxxx" @(500,3075 17x10)
+          [e356] StaticText "xxx 37, 5358 xxx xxxxxxx'x xxxxxxxxxxx xxxxxxxxxx xxxxxxxxxx xxx xxxxxxxxx, xxxx…" @(262,3089 254x30)
+      [e357] Row @(226,3126 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e358] Cell @(246,3126 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e359] StaticText "xxxxxxxxxxxx.xx.xx" @(262,3133 130x18)
+          [e360] StaticText "37/31/58" @(466,3135 51x16)
+          [e361] StaticText "xxxxxxxxxxx xxxxx" @(262,3152 232x16)
+          [e362] Image desc="xxxxxxxxxxxx" @(500,3155 17x10)
+          [e363] StaticText "xxxx xxxxxxx xxxxxxxxxx7232 xx xxxxxxx xxxx xxx 463. xx 5358-31-37 43:33:63 xxxx…" @(262,3169 254x30)
+      [e364] Row @(226,3206 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e365] Cell @(246,3206 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e366] StaticText "xxxxxxx xxxxxxx" @(262,3213 100x18)
+          [e367] StaticText "37/31/58" @(466,3215 51x16)
+          [e368] StaticText "xxxxxxxxxx xxxx xx xxxxxxx xxxxxx: xxxxx / xxxxxxx - xxxxx x xxx xxx 9, 5358 7:6…" @(262,3232 216x16)
+          [e369] Image desc="xxxxxxxxxx" @(484,3235 15x10)
+          [e370] Image desc="xxxxxxx xxx" @(503,3244 2x2)
+          [e371] StaticText "xxxxx / xxxxxxx - xxxxx xxxx xxxxx xxx'x xx xxxx xxxxxxxx xxx xxx xxxxx'x xxxxxx…" @(262,3249 254x30)
+      [e372] Row @(226,3286 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e373] Cell @(246,3286 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e374] StaticText "xxxxxx xxxx xxxxxxx" @(262,3293 133x18)
+          [e375] StaticText "37/31/58" @(466,3295 51x16)
+          [e376] StaticText "xxxx xxx xxxxxxxx xxxxx - xxxx xxxx xxxx xxxxxxxxx" @(262,3312 232x16)
+          [e377] Image desc="xxxxxxx" @(500,3315 17x10)
+          [e378] StaticText "xxx xxxxx, xxx xxxx xxx xxxx xxxxxxxxxx xxx xxx xxxx xxxx xxxx xxxxxxxxx, xx xx …" @(262,3329 254x30)
+      [e379] Row @(226,3366 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e380] Cell @(246,3366 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e381] StaticText "xxxxx" @(262,3373 34x18)
+          [e382] StaticText "36/31/58" @(466,3375 50x16)
+          [e383] StaticText "xxxx xxxx xxxxxxxxxxx xxxxxx" @(262,3392 232x16)
+          [e384] Image desc="xxxxxxx" @(500,3395 17x10)
+          [e385] StaticText "xxx 36, 5358 xxx xxxx xxxx xx xxxxx xxxxxxxxx xx xxxxxxx'x xxxxxxxxxxx xxxxxxxxx…" @(262,3409 254x30)
+      [e386] Row @(226,3446 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e387] Cell @(246,3446 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e388] StaticText "xxxxx" @(262,3453 34x18)
+          [e389] StaticText "36/31/58" @(466,3455 50x16)
+          [e390] StaticText "xxxx xxxx xxxxxxxxxxx xxxxxx" @(262,3472 232x16)
+          [e391] Image desc="xxxxxxx" @(500,3475 17x10)
+          [e392] StaticText "xxx 36, 5358 xxx xxxx xxxxxxx xxxxxxxxxxx xxx xxxx xxxxxxxxx xx xxxxxxx xxxxxxxx…" @(262,3489 254x30)
+      [e393] Row @(226,3526 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e394] Cell @(246,3526 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e395] StaticText "xxxxxxxxxxxx.xx.xx" @(262,3533 130x18)
+          [e396] StaticText "36/31/58" @(466,3535 50x16)
+          [e397] StaticText "xxxxxxxxxxx xxxxx" @(262,3552 232x16)
+          [e398] Image desc="xxxxxxxxxxxx" @(500,3555 17x10)
+          [e399] StaticText "xxxx xxxxxxx xxxxxxxxxx7232 xx xxxxxxx xxxx xxx 5433. xx 5358-31-36 56:61:86 xxx…" @(262,3569 254x30)
+      [e400] Row @(226,3606 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e401] Cell @(246,3606 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e402] StaticText "xxxxxxxx" @(262,3613 66x18)
+          [e403] StaticText "36/31/58" @(466,3615 50x16)
+          [e404] StaticText "xxxx xxxxxx xxx xxxxxxxxxx 5358" @(262,3632 194x16)
+          [e405] Image desc="xxxxxxxxxx" @(484,3635 15x10)
+          [e406] Image desc="xxxxxxx xxx" @(503,3644 2x2)
+          [e407] Image desc="xxxxxxxxxxxx" @(463,3635 17x10)
+          [e408] StaticText "xxx xxxx xxxxxxxx xxxx xxxxxx. xxxxxxx! 🎉 xxx xxxx xxxxxxxx xxxx xxxxxx xx: xxxx…" @(262,3649 254x30)
+      [e409] Row @(226,3686 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e410] Cell @(246,3686 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e411] Image desc="xxxxxx" @(244,3697 12x10)
+          [e412] StaticText "xxxxxx xxxxx xxxxxxxx" @(262,3693 145x18)
+          [e413] StaticText "36/31/58" @(466,3695 50x16)
+          [e414] StaticText "[xxxxxx xxxxxxxx] xxxx xxxxxx xxxxxx xxxx xxxxxxx xx xxx 50, 5358" @(262,3712 232x16)
+          [e415] Image desc="xxxxxxx" @(500,3715 17x10)
+          [e416] StaticText "xxxxxx xxxx xxxxxx xxxxx xxxxxxx xx xxx 50, 5358 xxxxxx xxxx xxxxxx xxxxx xxxxxx…" @(262,3729 254x30)
+      [e417] Row @(226,3766 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e418] Cell @(246,3766 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e419] StaticText "xxxxxx xxxxx xxxxxxxx" @(262,3773 145x18)
+          [e420] StaticText "36/31/58" @(466,3775 50x16)
+          [e421] StaticText "[xxxxxx xxxxxxxx] xxxx xxxxxx xxxxxx xxxx xxxxxxx xx xxx 50, 5358" @(262,3792 232x16)
+          [e422] Image desc="xxxxxxx" @(500,3795 17x10)
+          [e423] StaticText "xxxxxx xxxx xxxxxx xxxxx xxxxxxx xx xxx 50, 5358 xxxxxx xxxx xxxxxx xxxxx xxxxxx…" @(262,3809 254x30)
+      [e424] Row @(226,3846 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e425] Cell @(246,3846 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e426] Image desc="xxxxxx" @(244,3857 12x10)
+          [e427] StaticText "722" @(262,3853 28x18)
+          [e428] StaticText "36/31/58" @(466,3855 50x16)
+          [e429] StaticText "xxx xxx xxxxxxx xx xxxxx xx xx - xxxxxxx & xxxxxxxxxx xxxxx xxxxxx5372xx xx xxxx…" @(262,3872 246x16)
+          [e430] StaticText "🥂 xxxxx xx xx - xxxxxxx & xxxxxxxxxx xxxxx xxxxxx5372 xxxxxxxxx xxxx 722 xxxxxx,…" @(262,3889 254x30)
+      [e431] Row @(226,3926 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e432] Cell @(246,3926 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e433] StaticText "722" @(262,3933 28x18)
+          [e434] StaticText "36/31/58" @(466,3935 50x16)
+          [e435] StaticText "xxx xxx xxxxxxx xx xxxxx xx xx - xxxxxxx xxx xxxxxxxxxx xxxxx xxxx xx xxxxxx xxx…" @(262,3952 246x16)
+          [e436] StaticText "✨xxxxx xx xx - xxxxxxx & xxxxxxxxxx xxxxx xxxx5358 xxxx 722 xxxxxx, xxxx xxxxxxx…" @(262,3969 254x30)
+      [e437] Row @(226,4006 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e438] Cell @(246,4006 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e439] StaticText "xxxxxxxxx" @(262,4013 72x18)
+          [e440] StaticText "36/31/58" @(466,4015 50x16)
+          [e441] StaticText "xxxx xxxxxxx xx xxxxxxxxx: xxx xxxxxx xxxxxxxxx xxxxxxxx xxxx xxxxx xx 6.3" @(262,4032 246x16)
+          [e442] StaticText "xxxxx xxxxxxxxx xxxxxxxxx, x xxx xxxx xx xxxxxxxxxx xx xxxx, xxx xxx xxxxxx xxxx…" @(262,4049 254x30)
+      [e443] Row @(226,4086 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e444] Cell @(246,4086 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e445] Image desc="xxxxxx" @(244,4097 12x10)
+          [e446] StaticText "<xxxxxxxxx.xxxxxxxxxx.xxx.xx.xx>" @(262,4093 196x18)
+          [e447] StaticText "36/31/58" @(466,4095 50x16)
+          [e448] StaticText "xxxxxx xxxxx" @(262,4112 246x16)
+          [e449] StaticText "xाxxीx x्xेx xैंx xी xx xे xुxxाxxाxं ! xxxxxxxxx xxxx xxx ! xxxx x/x xxxxx12470…" @(262,4129 254x30)
+      [e450] Row @(226,4166 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e451] Cell @(246,4166 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e452] Image desc="xxxxxx" @(244,4177 12x10)
+          [e453] StaticText "<xxxxxxxxx.xxxxxxxxxx.xxx.xx.xx>" @(262,4173 196x18)
+          [e454] StaticText "36/31/58" @(466,4175 50x16)
+          [e455] StaticText "xxxxxx xxxxx" @(262,4192 246x16)
+          [e456] StaticText "xाxxीx x्xेx xैंx xी xx xे xुxxाxxाxं ! xxxxxxxxx xxxx xxx ! xxxx x/x xxxxx12470…" @(262,4209 254x30)
+      [e457] Row @(226,4246 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e458] Cell @(246,4246 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e459] Image desc="xxxxxx" @(244,4257 12x10)
+          [e460] StaticText "xxxxxxxxx" @(262,4253 72x18)
+          [e461] StaticText "36/31/58" @(466,4255 50x16)
+          [e462] StaticText "xxxx xx xxxxx! xxx xxxxxxxxxx xxxxxx xxxxx, xxxxxxxxx, xxxxx, xxxxxx, xxxx, xxx.…" @(262,4272 246x16)
+          [e463] StaticText "xxxxxxxxxx & xxxxxx xxx xxxx xxxxxxx xx’x xxxx xx xxxxx! xxx xxxxxxxxxx xxxxx xx…" @(262,4289 254x30)
+      [e464] Row @(226,4326 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e465] Cell @(246,4326 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e466] Image desc="xxxxxx" @(244,4337 12x10)
+          [e467] StaticText "xxxxxxx xxxxxxxxxxx" @(262,4333 130x18)
+          [e468] StaticText "36/31/58" @(466,4335 50x16)
+          [e469] StaticText "xxxxx xxxx xxxxxxxxx: xxxx xxxxx xxxxxx xxxxxxxxx xxxxxxxx | xxx 37 xx xxx 31, 5…" @(262,4352 246x16)
+          [e470] StaticText "xx xxx xxx xxxxxx xxxxxxx xxxxxxx xxxx xxxxx, xxxx xxx xxxxxx xxxxxxx. xxx xxxxx…" @(262,4369 254x30)
+      [e471] Row @(226,4406 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e472] Cell @(246,4406 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e473] StaticText "xxxxxx xxxxxxxx" @(262,4413 104x18)
+          [e474] StaticText "35/31/58" @(466,4415 50x16)
+          [e475] StaticText "xxx xxx xxxxxxx xx xxxxxxx xxx xxxxx xxxxx xxxx" @(262,4432 246x16)
+          [e476] StaticText "xxxx xxxxxxx! xx'xx xxxxxxx xxxxxxx xxxxxx xxx xxxx, xxxx xxxx xxxxxxx xxxxxx xx…" @(262,4449 254x30)
+      [e477] Row @(226,4486 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e478] Cell @(246,4486 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e479] StaticText "xxxxxxxxx" @(262,4493 72x18)
+          [e480] StaticText "35/31/58" @(466,4495 50x16)
+          [e481] StaticText "🤖 xx xxxxxxxxxx xxxxx xxx — xxxxx xxxxx-xxxxx xx-xxxxxxx xxxxx xxxx xxxxxxxxx × …" @(262,4512 246x16)
+          [e482] StaticText "xx xxxxxxxx, xx'xx xxxxxxx xx xxxxxxxx xxx xxxxxxxxx x xxxxxx xxxxx xxxxxxxxxx —…" @(262,4529 254x30)
+      [e483] Row @(226,4566 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(17)
+target:0x0
+selector:(null)
+        [e484] Cell @(246,4566 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(17)
+target:0x0
+selector:(null) focused
+          [e485] StaticText "xxxx, xx" @(262,4573 62x18)
+          [e486] StaticText "35/31/58" @(466,4575 50x16)
+          [e487] StaticText "xxxxxxxxxxx xxxxxxx: xxxxxxx xxxxxxxx xxxxxxx xxxxxx xxxx" @(262,4592 180x16)
+          [e488] Image desc="xxxxxxxxxx" @(470,4595 15x10)
+          [e489] DisclosureTriangle value="3" desc="40 xxxxxxx xxxxxxxxxxxx" @(488,4592 28x16) actions=press
+          [e490] Image desc="xxxxxxx" @(448,4595 17x10)
+          [e491] StaticText "xxx xxxxx xxxx xx xxxxx xx xxx xxxxxxxx xxxxxxx xxxxxxxx xxxx xxxx, xx xxx xxxxx…" @(262,4609 254x30)
+      [e492] Row @(226,4646 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e493] Cell @(246,4646 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e494] Image desc="xxxxxx" @(244,4657 12x10)
+          [e495] StaticText "xxxxxxx" @(262,4653 52x18)
+          [e496] StaticText "35/31/58" @(466,4655 50x16)
+          [e497] StaticText "[xxxxxxx] xxx xxxxxx xx xx xxxxx xxxxx - 5358-31-35 36:39:44(xxx)" @(262,4672 246x16)
+          [e498] StaticText "xxx xxxxxx xx xx xxxxx xxxxxxxx xx xxxx xxxxxxx xx xxxxxxxx x xxxxx xx xxxx xxxx…" @(262,4689 254x30)
+      [e499] Row @(226,4726 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e500] Cell @(246,4726 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e501] Image desc="xxxxxx" @(244,4737 12x10)
+          [e502] StaticText "xxx" @(262,4733 30x18)
+          [e503] StaticText "35/31/58" @(466,4735 50x16)
+          [e504] StaticText "【xxx】xxxxxxxxxx xxxxxxxxxx" @(262,4752 232x16)
+          [e505] Image desc="xxxxxxxxxxxx" @(500,4755 17x10)
+          [e506] StaticText "xxxxxxxxxx xxxxxxxxxx xxxx xxxxxx xxxx, xxx xxxx xxxxxxxxxxxx xxxxxxxxx 49,999.6…" @(262,4769 254x30)
+      [e507] Row @(226,4806 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e508] Cell @(246,4806 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e509] StaticText "xxx" @(262,4813 30x18)
+          [e510] StaticText "35/31/58" @(466,4815 50x16)
+          [e511] StaticText "【xxx】xxxxxxx xxxxxxxxxx xxxxxxx" @(262,4832 232x16)
+          [e512] Image desc="xxxxxxxxxxxx" @(500,4835 17x10)
+          [e513] StaticText "xxxxxxx xxxxxxxxxx xxxxxxx xxxx xxxxxx xxxx, xxxx xxx xxxxxxx xxx xxxxxxx xxx x …" @(262,4849 254x30)
+      [e514] Row @(226,4886 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e515] Cell @(246,4886 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e516] Image desc="xxxxxx" @(244,4897 12x10)
+          [e517] StaticText "xxx" @(262,4893 30x18)
+          [e518] StaticText "35/31/58" @(466,4895 50x16)
+          [e519] StaticText "【xxx】xxxxxxx xxxxxxxxx" @(262,4912 232x16)
+          [e520] Image desc="xxxxxxxxxxxx" @(500,4915 17x10)
+          [e521] StaticText "xxxxxxx xxxxxxxxx xxxx xxxxxx xxxx, xxx xxxx xxxxxxxxxxxx xxxxxxxxx 49,998.335 x…" @(262,4929 254x30)
+      [e522] Row @(226,4966 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e523] Cell @(246,4966 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e524] Image desc="xxxxxx" @(244,4977 12x10)
+          [e525] StaticText "xxx" @(262,4973 30x18)
+          [e526] StaticText "35/31/58" @(466,4975 50x16)
+          [e527] StaticText "【xxx】xxxxxxx xxxxxxxxx" @(262,4992 232x16)
+          [e528] Image desc="xxxxxxxxxxxx" @(500,4995 17x10)
+          [e529] StaticText "xxxxxxx xxxxxxxxx xxxx xxxxxx xxxx, xxx xxxx xxxxxxxxxxxx xxxxxxxxx 3.335 xxxx x…" @(262,5009 254x30)
+      [e530] Row @(226,5046 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e531] Cell @(246,5046 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e532] StaticText "xxx" @(262,5053 30x18)
+          [e533] StaticText "35/31/58" @(466,5055 50x16)
+          [e534] StaticText "xxxxxxx xxxxxxx xxxxxxx" @(262,5072 232x16)
+          [e535] Image desc="xxxxxxxxxxxx" @(500,5075 17x10)
+          [e536] StaticText "xxxx xxxxx xxxx： xxxxxxxxxxx xx xxxx xxx xxxxxxx xxxxxxx xx xx xxxxxxx, xxxx:xxx…" @(262,5089 254x30)
+      [e537] Row @(226,5126 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e538] Cell @(246,5126 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e539] Image desc="xxxxxx" @(244,5137 12x10)
+          [e540] StaticText "xxx" @(262,5133 30x18)
+          [e541] StaticText "35/31/58" @(466,5135 50x16)
+          [e542] StaticText "【xxx】xxxxxxx xxxxxxxxx" @(262,5152 232x16)
+          [e543] Image desc="xxxxxxxxxxxx" @(500,5155 17x10)
+          [e544] StaticText "xxxxxxx xxxxxxxxx xxxx xxxxxx xxxx, xxx xxxx xxxxxxxxxxxx xxxxxxxxx 5 xxxx xx xx…" @(262,5169 254x30)
+      [e545] Row @(226,5206 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e546] Cell @(246,5206 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e547] Image desc="xxxxxx" @(244,5217 12x10)
+          [e548] StaticText "xxx" @(262,5213 30x18)
+          [e549] StaticText "35/31/58" @(466,5215 50x16)
+          [e550] StaticText "[xxx] xxxxx xxxx xxx xx xxxxxxx" @(262,5232 232x16)
+          [e551] Image desc="xxxxxxx" @(500,5235 17x10)
+          [e552] StaticText "xx xxxx xxxxxxxx x xxx xxxxx xx xxxx xxx xxxxxxx xxx****xxxxxx.xxx xxxx x xxx xx…" @(262,5249 254x30)
+      [e553] Row @(226,5286 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e554] Cell @(246,5286 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e555] StaticText "xxx" @(262,5293 30x18)
+          [e556] StaticText "35/31/58" @(466,5295 50x16)
+          [e557] StaticText "xxxxxxx xxxxxxx xxxxxxx" @(262,5312 232x16)
+          [e558] Image desc="xxxxxxxxxxxx" @(500,5315 17x10)
+          [e559] StaticText "xxxx xxxxx xxxx： xxxxxxxxxxx xx xxxx xxx xxxxxxx xxxxxxx xx xx xxxxxxx, xxxx:xxx…" @(262,5329 254x30)
+      [e560] Row @(226,5366 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e561] Cell @(246,5366 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e562] Button desc="xxxxxxx" @(244,5377 13x10) actions=press
+          [e563] StaticText "xxxxx xxxxxxx xxxx" @(262,5373 125x18)
+          [e564] StaticText "35/31/58" @(466,5375 50x16)
+          [e565] StaticText "xxxxxxx x xxxxxxx xxxxxx xxxxxxx (xxx 83+)" @(262,5392 234x16)
+          [e566] Image desc="xxxxxxx xxx" @(503,5404 2x2)
+          [e567] StaticText "xxxx xxxxxxxxxx, xxxxx xxx xxx xxxx xxxxxxxx xxxxxxxxxx xxxx xxxxxxxxxxx xxxxxxx…" @(262,5409 254x30)
+      [e568] Row @(226,5446 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e569] Cell @(246,5446 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e570] StaticText "xxxxx xxxxx" @(262,5453 75x18)
+          [e571] StaticText "35/31/58" @(466,5455 50x16)
+          [e572] StaticText "xxxx xx: xxxxxxxx xx xxx xxxx xxxxxxxxx – xxxxxxx, 0:63 xx xxx" @(262,5472 234x16)
+          [e573] Image desc="xxxxxxx xxx" @(503,5484 2x2)
+          [e574] StaticText "xx xxxxxxx, xxxx xxxxxxx xx 0:63 xx xxx, xx’xx xxxxxxx x xxxxxxx xxxxxxx xxx xx …" @(262,5489 254x30)
+      [e575] Row @(226,5526 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e576] Cell @(246,5526 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e577] Image desc="xxxxxx" @(244,5537 12x10)
+          [e578] StaticText "xxxxxxx.xxx xxxxxx xxxxxx" @(262,5533 176x18)
+          [e579] StaticText "35/31/58" @(466,5535 50x16)
+          [e580] StaticText "xxxx xx — xxxx xx xxxxxx" @(262,5552 246x16)
+          [e581] StaticText "xxxx xxx xx xxx xxxxxxx xxxxxxx xx xxx xxxx.‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌‌…" @(262,5569 254x30)
+      [e582] Row @(226,5606 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e583] Cell @(246,5606 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e584] StaticText "xxxxxxxxx" @(262,5613 72x18)
+          [e585] StaticText "34/31/58" @(468,5615 49x16)
+          [e586] StaticText "🚀 xxxxx x-xxxx xxxxxxxxx xx xxxx! xxxx xxxx xxxx xxxxx & xxx xxxx 433,333 $x xxx…" @(262,5632 246x16)
+          [e587] StaticText "xx xxxxxxxx, xxx xxxxx x-xxxx xxxxxxxxx xxxxxxxxxx xxxxx xxx xxxxx, xxxxxxxx xxx…" @(262,5649 254x30)
+      [e588] Row @(226,5686 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e589] Cell @(246,5686 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e590] Image desc="xxxxxx" @(244,5697 12x10)
+          [e591] StaticText "xxxxx xxxxx" @(262,5693 85x18)
+          [e592] StaticText "34/31/58" @(468,5695 49x16)
+          [e593] StaticText "xxxxxxxxxx: xxxxx xxxxx xxx xxxxx xxxxx x xxx xxx 5, 5358 4xx - 4:48xx (xxx) (xx…" @(262,5712 234x16)
+          [e594] Image desc="xxxxxxxxxx" @(502,5715 15x10)
+          [e595] StaticText "xxxxx xxxxx xxx xxxxx xxxxx xxxx xxxx xxxxxx xxxx – xxxxx xxxx xxx6/xx xxxx xxxx…" @(262,5729 254x30)
+      [e596] Row @(226,5766 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e597] Cell @(246,5766 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e598] StaticText "xxxxx xxxxx" @(262,5773 74x18)
+          [e599] StaticText "34/31/58" @(468,5775 49x16)
+          [e600] StaticText "xxxxxxxxxx: xxxxx xxxxx xxx xxxxx xxxxx x xxx xxx 5, 5358 45xx - 45:48xx (xxx) (…" @(262,5792 234x16)
+          [e601] Image desc="xxxxxxxxxx" @(502,5795 15x10)
+          [e602] StaticText "xxxxx xxxxx xxx xxxxx xxxxx xxxx xxxx xxxxxx xxxx – xxxxx xxxx xxx6/xx xxxx xxxx…" @(262,5809 254x30)
+      [e603] Row @(226,5846 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e604] Cell @(246,5846 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e605] StaticText "xxx xxxx" @(262,5853 66x18)
+          [e606] Image desc="xxxx xxxxxxxx" @(330,5856 10x10)
+          [e607] StaticText "34/31/58" @(468,5855 49x16)
+          [e608] StaticText "xxxxxx xxxxxxxxxxx xxxxx" @(262,5872 232x16)
+          [e609] Image desc="xxxxxxxxxxxx" @(500,5875 17x10)
+          [e610] StaticText "xx xxx xx xxx xxxx xx xxxxxxx xxxx x-xxxx xxxxxxxxxxxxx xx xxx xxxxxx, xxxxx xxx…" @(262,5889 254x30)
+      [e611] Row @(226,5926 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e612] Cell @(246,5926 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e613] Image desc="xxxxxx" @(244,5937 12x10)
+          [e614] StaticText "xxxxxxx" @(262,5933 52x18)
+          [e615] StaticText "34/31/58" @(468,5935 49x16)
+          [e616] StaticText "[xxxxxxx] xxxx xxxxxxxxxx xxxxxxxxxx - 5358-31-34 31:73:73 (xxx)" @(262,5952 232x16)
+          [e617] Image desc="xxxxxxxxxxxx" @(500,5955 17x10)
+          [e618] StaticText "xxxx xxxxxxxxxx xxxxxxxxxx xxx’xx xxxxxxxxxxxx xxxxxxxxx 4333.33333333 xxxx xxxx…" @(262,5969 254x30)
+      [e619] Row @(226,6006 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e620] Cell @(246,6006 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e621] StaticText "xxxxxxx" @(262,6013 52x18)
+          [e622] StaticText "34/31/58" @(468,6015 49x16)
+          [e623] StaticText "[xxxxxxx] xxxx xxxxxxxxxx xxxxxxxxx xxxx xxxx xxxxx - 5358-31-34 31:62:58(xxx)" @(262,6032 232x16)
+          [e624] Image desc="xxxxxxxxxxxx" @(500,6035 17x10)
+          [e625] StaticText "xxxxxxx xxxx xxxx xxxxxxxxxx xxx’xx xxxxxxxxx x xxxxxxx xx xxxxxxxx 4333 xxxx xx…" @(262,6049 254x30)
+      [e626] Row @(226,6086 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e627] Cell @(246,6086 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e628] Image desc="xxxxxx" @(244,6097 12x10)
+          [e629] StaticText "xxxxxxxxxxxx.xx.xx" @(262,6093 130x18)
+          [e630] StaticText "34/31/58" @(468,6095 49x16)
+          [e631] StaticText "xxxxxxxxxxx xxxxx" @(262,6112 232x16)
+          [e632] Image desc="xxxxxxxxxxxx" @(500,6115 17x10)
+          [e633] StaticText "xxxx xxxxxxx xxxxxxxxxx7232 xx xxxxxxx xxxx xxx 463. xx 5358-31-34 43:37:59 xxxx…" @(262,6129 254x30)
+      [e634] Row @(226,6166 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e635] Cell @(246,6166 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e636] Image desc="xxxxxx" @(244,6177 12x10)
+          [e637] StaticText "xxxxxxx" @(262,6173 52x18)
+          [e638] StaticText "64/30/58" @(470,6175 48x16)
+          [e639] StaticText "[xxxxxxx] xxxx xxxxxxx xxxxxxxxx - 5358-30-64 40:52:32(xxx)" @(262,6192 232x16)
+          [e640] Image desc="xxxxxxxxxxxx" @(500,6195 17x10)
+          [e641] StaticText "xxxx xxxxxxx xxxxxxxxxx xxxx xxxxxxx xx 690.2227558 xxxx xx xxx xxxxxxxxx xx xxx…" @(262,6209 254x30)
+      [e642] Row @(226,6246 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e643] Cell @(246,6246 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e644] Image desc="xxxxxx" @(244,6257 12x10)
+          [e645] StaticText "xxxxxxx" @(262,6253 52x18)
+          [e646] StaticText "64/30/58" @(470,6255 48x16)
+          [e647] StaticText "[xxxxxxx] xxxxx xxxxxxxxx xxxx xxx xx xxxxxxx  82.416.04.22 - 5358-30-64 40:59:5…" @(262,6272 232x16)
+          [e648] Image desc="xxxxxxx" @(500,6275 17x10)
+          [e649] StaticText "xxx xxx xxxxx xxxx x xxx xxxxxx xx xxxxxxxx? xx xxxxxxx xxxx xxxxxxx xxxxxxx xxx…" @(262,6289 254x30)
+      [e650] Row @(226,6326 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e651] Cell @(246,6326 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e652] StaticText "xxx xxxxxx" @(262,6333 76x18)
+          [e653] StaticText "64/30/58" @(470,6335 48x16)
+          [e654] StaticText "xxxxxxxxxxxx xxxxxxxx xxx xxxxxxxx xxxxxxxxx: xxxxx xxxxxxxx. xxx xxxxxxxxxx" @(262,6352 234x16)
+          [e655] Image desc="xxxxxxxxxx" @(502,6355 15x10)
+          [e656] StaticText "xxx xxxxxx xxx’xx xxx x xxxx xx xxxxxxxx xxxxxxxxx: xxxxx xxxxxxxx. xxx xxxxxxxx…" @(262,6369 254x30)
+      [e657] Row @(226,6406 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e658] Cell @(246,6406 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e659] StaticText "xxxxxxx" @(262,6413 54x18)
+          [e660] StaticText "64/30/58" @(470,6415 48x16)
+          [e661] StaticText "xxxxxx xxxxxxxx: xxxxxxx xxxxx xxxxxxxx xxxxxxxxxx xxxxx xxxxxx" @(262,6432 232x16)
+          [e662] Image desc="xxxxxxxxxxxx" @(500,6435 17x10)
+          [e663] StaticText "xxxxxxxx xxxxxxxx xxxxxx xx xxxxx, xx'xx xxxxxxx xxxx xxxx xxxx xxxx xxxxxxxx xx…" @(262,6449 254x30)
+      [e664] Row @(226,6486 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e665] Cell @(246,6486 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e666] Image desc="xxxxxx" @(244,6497 12x10)
+          [e667] StaticText "xxxxxxxx xxxxxx" @(262,6493 108x18)
+          [e668] StaticText "64/30/58" @(470,6495 48x16)
+          [e669] StaticText "⏰ xxxxxx xxxxxxx xxxx xx xxxxxxxx xx 4 xxxx" @(262,6512 246x16)
+          [e670] StaticText "xxxxxxxx xxxxxx xxxxxx xxxxxxx xxxx xx xxxxxxxx xx 4 xxxx xxx64 xxxxxxxx, xxxx 6…" @(262,6529 254x30)
+      [e671] Row @(226,6566 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e672] Cell @(246,6566 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e673] Image desc="xxxxxx" @(244,6577 12x10)
+          [e674] StaticText "xxxxx xxxxx" @(262,6573 63x18)
+          [e675] StaticText "64/30/58" @(470,6575 48x16)
+          [e676] StaticText "xxxxxxxxxx xxxx xx xxxxxxx xxxxxx: 4xxxx 🛠️ xxxxxx xxxxx xxxx xxxxx xxxxx x xxx …" @(262,6592 234x16)
+          [e677] Image desc="xxxxxxxxxx" @(502,6595 15x10)
+          [e678] StaticText "4xxxx 🛠️ xxxxxx xxxxx xxxx xxxxx xxxxx xxxx xxxxx xxx'x xx xxxx xxxxxxxx xxx xxx…" @(262,6609 254x30)
+      [e679] Row @(226,6646 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e680] Cell @(246,6646 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e681] StaticText "xxx" @(262,6653 30x18)
+          [e682] StaticText "64/30/58" @(470,6655 48x16)
+          [e683] StaticText "xxxxxxxxxxxx xxxxxxxx xxx xxxx xxxx xxx xxxx xxxxxxxxx" @(262,6672 234x16)
+          [e684] Image desc="xxxxxxxxxx" @(502,6675 15x10)
+          [e685] StaticText "xxx xxx’xx xxx x xxxx xx xxxx xxxx xxx xxxx xxxxxxxxx xxx2 xxxxxxxx, xxxxxx 2 2:…" @(262,6689 254x30)
+      [e686] Row @(226,6726 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e687] Cell @(246,6726 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e688] Image desc="xxxxxx" @(244,6737 12x10)
+          [e689] StaticText "xxx xxxxxx" @(262,6733 76x18)
+          [e690] StaticText "64/30/58" @(470,6735 48x16)
+          [e691] StaticText "xxxxxxxxxxxx xxxxxxx xxxxxxxx xxx xxxxxxxx xxxxxxxxx: xxxxx xxxxxxxx. xxx xxxxxx…" @(262,6752 246x16)
+          [e692] StaticText "xxx xxxxxx xxx xxx xxxxxxx xxxxxxxx xxx xxxxxxxx xxxxxxxxx: xxxxx xxxxxxxx. xxx …" @(262,6769 254x30)
+      [e693] Row @(226,6806 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e694] Cell @(246,6806 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e695] StaticText "xxxxxxxxx" @(262,6813 72x18)
+          [e696] StaticText "64/30/58" @(470,6815 48x16)
+          [e697] StaticText "📢 xxxxxxxxx xxxxxxxx xxxxxxxx: xxxxx xxxx xxx, xxxxxx xxxx xxxxxxx xx xxxxxx 43!" @(262,6832 246x16)
+          [e698] StaticText "xx xxxxxxxx, xxx’xx xxx xxxx xxxx xx xxxxx! xxx xxx xxxxxxxxx xxx xxxx xxxxxxxx …" @(262,6849 254x30)
+      [e699] Row @(226,6886 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e700] Cell @(246,6886 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e701] StaticText "xxxxxx | xxxxxxx xxxxxxx xxx" @(262,6893 173x18)
+          [e702] StaticText "64/30/58" @(470,6895 48x16)
+          [e703] StaticText "xxx xxx xxxxxxx xx xxxx xxxx xxxxxxxxx: xxxxxxx xx xxxxxxxx xxxxxxx xxxxx" @(262,6912 246x16)
+          [e704] StaticText "xxxxxxxx xxxx xxx! xxxxxxxx xxx xx xxx xxxxxxx xx xxxxxxxx & xxxxxxx xxxxx xx xx…" @(262,6929 254x30)
+      [e705] Row @(226,6966 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(94)
+target:0x0
+selector:(null)
+        [e706] Cell @(246,6966 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(94)
+target:0x0
+selector:(null) focused
+          [e707] Image desc="xxxxxx" @(244,6977 12x10)
+          [e708] StaticText "xxxxxx" @(262,6973 46x18)
+          [e709] StaticText "64/30/58" @(470,6975 48x16)
+          [e710] StaticText "[xxxxxxxxxxx] x xxxxxxxx xxxxxxxx xx xxxxx xxxxxxx xx xxxxx xxx xx xxxx xxxxxxxx…" @(262,6992 196x16)
+          [e711] DisclosureTriangle value="3" desc="27 xxxxxxx xxxxxxxxxxxx" @(486,6992 32x16) actions=press
+          [e712] Image desc="xxxxxxx" @(464,6995 17x10)
+          [e713] StaticText "4 xxxxxxxxxx xx xxxx xxxxxx xxxxxxx xxxxx xx xxxxxxxx xx x xxxxxxxx xxxxxxxxxxxx…" @(262,7009 254x30)
+      [e714] Row @(226,7046 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e715] Cell @(246,7046 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e716] Image desc="xxxxxx" @(244,7057 12x10)
+          [e717] StaticText "xxxxxx" @(262,7053 48x18)
+          [e718] StaticText "63/30/58" @(468,7055 50x16)
+          [e719] StaticText "xxxx xxxxxxxxxxxx xxxx xxx xxxxxx.xx xx 561531" @(262,7072 232x16)
+          [e720] Image desc="xxxxxxx" @(500,7075 17x10)
+          [e721] StaticText "561531 xxxxxxx • xxxxxx • xxxxx • xxxx • xxxxxxxxx" @(262,7089 254x30)
+      [e722] Row @(226,7126 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e723] Cell @(246,7126 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e724] StaticText "xxx" @(262,7133 30x18)
+          [e725] StaticText "63/30/58" @(468,7135 50x16)
+          [e726] StaticText "xxxxxxxxxxxx xxxxxxx xxxxxxxx xxx xxxx xxxx xxx xxxx xxxxxxxxx" @(262,7152 246x16)
+          [e727] StaticText "xxx xxx xxx xxxxxxx xxxxxxxx xxx xxxx xxxx xxx xxxx xxxxxxxxx xxx2 xxxxxxxx, xxx…" @(262,7169 254x30)
+      [e728] Row @(226,7206 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e729] Cell @(246,7206 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e730] Image desc="xxxxxx" @(244,7217 12x10)
+          [e731] StaticText "xxxxxxxx xxxxxx" @(262,7213 108x18)
+          [e732] StaticText "63/30/58" @(468,7215 50x16)
+          [e733] StaticText "⏰ xxxxxx xxxxxxx xxxx xx xxxxxxxx xxxxxxxx" @(262,7232 246x16)
+          [e734] StaticText "xxxxxxxx xxxxxx xxxxxx xxxxxxx xxxx xx xxxxxxxx xxxxxxxx xxx64 xxxxxxxx, xxxx 64…" @(262,7249 254x30)
+      [e735] Row @(226,7286 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e736] Cell @(246,7286 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e737] Image desc="xxxxxx" @(244,7297 12x10)
+          [e738] StaticText "xxx.xxxxxxxxxxxxxxx.xxx" @(262,7293 170x18)
+          [e739] StaticText "63/30/58" @(468,7295 50x16)
+          [e740] StaticText "xxxx xxxxxxxx xxxxxxx xxxxx xxxxxxx xxx xxxx xxxxxx." @(262,7312 246x16)
+          [e741] StaticText @(262,7329 254x30)
+      [e742] Row @(226,7366 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e743] Cell @(246,7366 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e744] StaticText "xxx xxxxxxx" @(262,7373 89x18)
+          [e745] StaticText "63/30/58" @(468,7375 50x16)
+          [e746] StaticText "xxxxxx xxxxxxxxx – xxx xxxxxxx xxxx xxxx xxx xxx" @(262,7392 246x16)
+          [e747] StaticText @(262,7409 254x30)
+      [e748] Row @(226,7446 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e749] Cell @(246,7446 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e750] StaticText "xxx xxxxxxx" @(262,7453 89x18)
+          [e751] StaticText "63/30/58" @(468,7455 50x16)
+          [e752] StaticText "xxxxxx xxxxxxxxx – xxx xxxxxxx xxxx xxxx xxx xxx" @(262,7472 246x16)
+          [e753] StaticText @(262,7489 254x30)
+      [e754] Row @(226,7526 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e755] Cell @(246,7526 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e756] StaticText "xxxx xx xxxxxx" @(262,7533 96x18)
+          [e757] StaticText "63/30/58" @(468,7535 50x16)
+          [e758] StaticText "xxx'xx xxxxxxx - xxxxxxx xxxxxx🚨" @(262,7552 246x16)
+          [e759] StaticText @(262,7569 254x30)
+      [e760] Row @(226,7606 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e761] Cell @(246,7606 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e762] StaticText "xxx x xxxxxx" @(262,7613 92x18)
+          [e763] StaticText "63/30/58" @(468,7615 50x16)
+          [e764] StaticText "xxxxxxxx - xxxxx xxxxx xxxxxxx" @(262,7632 246x16)
+          [e765] StaticText @(262,7649 254x30)
+      [e766] Row @(226,7686 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e767] Cell @(246,7686 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e768] StaticText "xxxxxx xxxx xxxxxx" @(262,7693 123x18)
+          [e769] StaticText "63/30/58" @(468,7695 50x16)
+          [e770] StaticText "xxxxx xxxxxxx xx xxxx. xxxxxx xxxxxxx xxx ⛩️" @(262,7712 246x16)
+          [e771] StaticText @(262,7729 254x30)
+      [e772] Row @(226,7766 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e773] Cell @(246,7766 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e774] StaticText "xxxx xxxx xxxx" @(262,7773 102x18)
+          [e775] StaticText "63/30/58" @(468,7775 50x16)
+          [e776] StaticText "xxxx xxxxxx $43x xx xxxxxxxxxx xxxxxxx xx xxxxxxxxxxxxxx — xxx xx xxxxx xxxxx" @(262,7792 246x16)
+          [e777] StaticText @(262,7809 254x30)
+      [e778] Row @(226,7846 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e779] Cell @(246,7846 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e780] Image desc="xxxxxx" @(244,7857 12x10)
+          [e781] StaticText "xxxxxx xxxxx" @(262,7853 87x18)
+          [e782] StaticText "63/30/58" @(468,7855 50x16)
+          [e783] StaticText "⏳ xxxx xxxx: xxxx xxx #xxxxxxxxxxxx xx xxxx 64!" @(262,7872 246x16)
+          [e784] StaticText @(262,7889 254x30)
+      [e785] Row @(226,7926 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e786] Cell @(246,7926 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e787] Image desc="xxxxxx" @(244,7937 12x10)
+          [e788] StaticText "xxxxx xxxxxxxxx" @(262,7933 108x18)
+          [e789] StaticText "63/30/58" @(468,7935 50x16)
+          [e790] StaticText "⏰  xxxxxxxx 43x xxxxxxxxxxx xx xxxxxxxx xxxxx" @(262,7952 246x16)
+          [e791] StaticText @(262,7969 254x30)
+      [e792] Row @(226,8006 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e793] Cell @(246,8006 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e794] StaticText "xxxxxxxxxxxx.xx.xx" @(262,8013 130x18)
+          [e795] StaticText "63/30/58" @(468,8015 50x16)
+          [e796] StaticText "xxxxxxxxxxx xxxxx" @(262,8032 232x16)
+          [e797] Image desc="xxxxxxxxxxxx" @(500,8035 17x10)
+          [e798] StaticText @(262,8049 254x30)
+      [e799] Row @(226,8086 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e800] Cell @(246,8086 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e801] Image desc="xxxxxx" @(244,8097 12x10)
+          [e802] StaticText "xxxxxx" @(262,8093 46x18)
+          [e803] StaticText "63/30/58" @(468,8095 50x16)
+          [e804] StaticText "[xxxxxx] xxxx xxxx-xxxxxxx xxxxxxxx xxxxxx xxxxx xxx xxxxxxx" @(262,8112 232x16)
+          [e805] Image desc="xxxxxxx" @(500,8115 17x10)
+          [e806] StaticText @(262,8129 254x30)
+      [e807] Row @(226,8166 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e808] Cell @(246,8166 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e809] Image desc="xxxxxx" @(244,8177 12x10)
+          [e810] StaticText "xxxxxxxxx" @(262,8173 68x18)
+          [e811] StaticText "63/30/58" @(468,8175 50x16)
+          [e812] StaticText "xxx xxx xxxxxxx xx xxxxxxxx 43x xxxxxxxxxxx xxx xxxxxxxxx" @(262,8192 246x16)
+          [e813] StaticText @(262,8209 254x30)
+      [e814] Row @(226,8246 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e815] Cell @(246,8246 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e816] Image desc="xxxxxx" @(244,8257 12x10)
+          [e817] StaticText "xxxxxx xxxxxxx" @(262,8253 104x18)
+          [e818] StaticText "63/30/58" @(468,8255 50x16)
+          [e819] StaticText "xxx xxx xxxxxxx xx xxxxxxxxxxx xxxxxx xxxxx & xxxxx xxxxxxx xxxx — xx-xxxxxxxx x…" @(262,8272 246x16)
+          [e820] StaticText @(262,8289 254x30)
+      [e821] Row @(226,8326 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e822] Cell @(246,8326 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e823] Image desc="xxxxxx" @(244,8337 12x10)
+          [e824] StaticText "xxxxxxxxxxx" @(262,8333 90x18)
+          [e825] StaticText "63/30/58" @(468,8335 50x16)
+          [e826] StaticText "xxxxxxxx: 43 xxxxx xxxx xxx xxxxxx 58-xxxx xxxxxxxxxxx xxxx💰xxxxx xxxx xxxxx (73…" @(262,8352 246x16)
+          [e827] StaticText @(262,8369 254x30)
+      [e828] Row @(226,8406 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e829] Cell @(246,8406 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e830] Image desc="xxxxxx" @(244,8417 12x10)
+          [e831] StaticText "xxxxxxxxxxxxx.xxxxxxx" @(262,8413 150x18)
+          [e832] StaticText "63/30/58" @(468,8415 50x16)
+          [e833] StaticText "$xxxx xx xxxx. xxxx'x xxx xxxxx." @(262,8432 246x16)
+          [e834] StaticText @(262,8449 254x30)
+      [e835] Row @(226,8486 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e836] Cell @(246,8486 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e837] StaticText "xxxxxxxxx xxxxxxx'x xxx" @(262,8493 156x18)
+          [e838] StaticText "63/30/58" @(468,8495 50x16)
+          [e839] StaticText "xxxxxx xxxx xxxxxxx" @(262,8512 246x16)
+          [e840] StaticText @(262,8529 254x30)
+      [e841] Row @(226,8566 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e842] Cell @(246,8566 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e843] Image desc="xxxxxx" @(244,8577 12x10)
+          [e844] StaticText "xxxxxxxx xxxxxx" @(262,8573 108x18)
+          [e845] StaticText "52/30/58" @(468,8575 49x16)
+          [e846] StaticText "xxxxxxxxxxxx xxxxxxxxx xxx xxxxxx xxxxxxx xxxx" @(262,8592 246x16)
+          [e847] StaticText @(262,8609 254x30)
+      [e848] Row @(226,8646 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e849] Cell @(246,8646 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e850] StaticText "xxxx" @(262,8653 38x18)
+          [e851] StaticText "52/30/58" @(468,8655 49x16)
+          [e852] StaticText "xxx xxx xxxxxxx xx xxxxxxxxxx xxxxxxx xx xxx 58" @(262,8672 246x16)
+          [e853] StaticText @(262,8689 254x30)
+      [e854] Row @(226,8726 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e855] Cell @(246,8726 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e856] StaticText "xxxxxxxx" @(262,8733 62x18)
+          [e857] StaticText "52/30/58" @(468,8735 49x16)
+          [e858] StaticText "xxx xxx xxxxxxx xx xxxxxx xxxxxxx xxxx" @(262,8752 234x16)
+          [e859] Image desc="xxxxxxx xxx" @(503,8764 2x2)
+          [e860] StaticText @(262,8769 254x30)
+      [e861] Row @(226,8806 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e862] Cell @(246,8806 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e863] Image desc="xxxxxx" @(244,8817 12x10)
+          [e864] StaticText "xxxxx xxxxx" @(262,8813 78x18)
+          [e865] StaticText "52/30/58" @(468,8815 49x16)
+          [e866] StaticText "xxx xxxx xxxx xxx xxxxxxxxx xx xxxxx — xxxx xxxxxxxxxx 👀" @(262,8832 246x16)
+          [e867] StaticText @(262,8849 254x30)
+      [e868] Row @(226,8886 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e869] Cell @(246,8886 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e870] StaticText "xxxxxxxxx" @(262,8893 72x18)
+          [e871] StaticText "52/30/58" @(468,8895 49x16)
+          [e872] StaticText "⏰ 8 xxxx xxxx: xxxxx xxx xxxxxx xx xx-xxxxx xxxxxxx xx xxxxx xxx xxx xxxx xxxxxx…" @(262,8912 246x16)
+          [e873] StaticText @(262,8929 254x30)
+      [e874] Row @(226,8966 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e875] Cell @(246,8966 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e876] StaticText "xxxxxxxxxxx" @(262,8973 79x18)
+          [e877] StaticText "52/30/58" @(468,8975 49x16)
+          [e878] StaticText "xxxxxxxxxxx xxxxxx" @(262,8992 246x16)
+          [e879] StaticText @(262,9009 254x30)
+      [e880] Row @(226,9046 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e881] Cell @(246,9046 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e882] StaticText "xxxxx xxxxx" @(262,9053 74x18)
+          [e883] StaticText "52/30/58" @(468,9055 49x16)
+          [e884] StaticText "xxxxxxxxxx: xxxxx xxxxx xxx xxxxx xxxxx x xxx xxx 63, 5358 45:48xx - 45:63xx (xx…" @(262,9072 234x16)
+          [e885] Image desc="xxxxxxx xxx" @(503,9084 2x2)
+          [e886] StaticText @(262,9089 254x30)
+      [e887] Row @(226,9126 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e888] Cell @(246,9126 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e889] StaticText "xxxxx" @(262,9133 32x18)
+          [e890] StaticText "52/30/58" @(468,9135 49x16)
+          [e891] StaticText "🛡️ xxxxxx xxxxx: xxx xxxxxx xxxxxxx, xxx xxxxxxxxxxxx, & xxxxxx'x xxxxx xxxxxxxx…" @(262,9152 246x16)
+          [e892] StaticText @(262,9169 254x30)
+      [e893] Row @(226,9206 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e894] Cell @(246,9206 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e895] StaticText "xxxxx xxxxx" @(262,9213 85x18)
+          [e896] StaticText "52/30/58" @(468,9215 49x16)
+          [e897] StaticText "xxxxxxxxxx: xxxxx xxxxx xxx xxxxx xxxxx x xxx xxx 52 44:78xx - xxx xxx 63, 5358 …" @(262,9232 234x16)
+          [e898] Image desc="xxxxxxx xxx" @(503,9244 2x2)
+          [e899] StaticText @(262,9249 254x30)
+      [e900] Row @(226,9286 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e901] Cell @(246,9286 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e902] Image desc="xxxxxx" @(244,9297 12x10)
+          [e903] StaticText "xxxxxxxxxxx" @(262,9293 90x18)
+          [e904] StaticText "52/30/58" @(468,9295 49x16)
+          [e905] StaticText "🔑 xxx xx xxxxx xx? + xxxxxx 58 xxxx xxxxxxxxxxx xxxx xx xxxx" @(262,9312 246x16)
+          [e906] StaticText @(262,9329 254x30)
+      [e907] Row @(226,9366 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e908] Cell @(246,9366 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e909] Image desc="xxxxxx" @(244,9377 12x10)
+          [e910] StaticText "xxxxxxx xxxxxx" @(262,9373 96x18)
+          [e911] StaticText "52/30/58" @(468,9375 49x16)
+          [e912] StaticText "xxxxxx xxxxxxxx'x xxxxxx xxxxxxxxxx xxxx xxx xxxxxxxxxx & xxxxxx xxxx" @(262,9392 246x16)
+          [e913] StaticText @(262,9409 254x30)
+      [e914] Row @(226,9446 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e915] Cell @(246,9446 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e916] Image desc="xxxxxx" @(244,9457 12x10)
+          [e917] StaticText "xxxxx xxxxx" @(262,9453 78x18)
+          [e918] StaticText "52/30/58" @(468,9455 49x16)
+          [e919] StaticText "xxx xx xxx xxxxx xx xxxxxx xx xxx xxxxxxx xx 48 xxxxxxx (xxxxx xxxx)" @(262,9472 246x16)
+          [e920] StaticText @(262,9489 254x30)
+      [e921] Row @(226,9526 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e922] Cell @(246,9526 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e923] Image desc="xxxxxx" @(244,9537 12x10)
+          [e924] StaticText "xxxxx xxxxxxxxxx xxxxxxxx" @(262,9533 164x18)
+          [e925] StaticText "52/30/58" @(468,9535 49x16)
+          [e926] StaticText "xxxxxxxxxxxx xxxxxxxx xxx xxxxxxx xxx xxxxxxxxxx xxxxx 5358" @(262,9552 246x16)
+          [e927] StaticText @(262,9569 254x30)
+      [e928] Row @(226,9606 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e929] Cell @(246,9606 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e930] StaticText "xxxxxxxxxxxx.xx.xx" @(262,9613 130x18)
+          [e931] StaticText "52/30/58" @(468,9615 49x16)
+          [e932] StaticText "xxxxxxxxxxx xxxxx" @(262,9632 232x16)
+          [e933] Image desc="xxxxxxxxxxxx" @(500,9635 17x10)
+          [e934] StaticText @(262,9649 254x30)
+      [e935] Row @(226,9686 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e936] Cell @(246,9686 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e937] StaticText "xxxxxxxxxxxx.xx.xx" @(262,9693 130x18)
+          [e938] StaticText "52/30/58" @(468,9695 49x16)
+          [e939] StaticText "xxxxxxxxxxx xxxxx" @(262,9712 232x16)
+          [e940] Image desc="xxxxxxxxxxxx" @(500,9715 17x10)
+          [e941] StaticText @(262,9729 254x30)
+      [e942] Row @(226,9766 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e943] Cell @(246,9766 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e944] StaticText "xxxxxxxxxxxx.xx.xx" @(262,9773 130x18)
+          [e945] StaticText "52/30/58" @(468,9775 49x16)
+          [e946] StaticText "xxxxxxxxxxx xxxxx" @(262,9792 232x16)
+          [e947] Image desc="xxxxxxxxxxxx" @(500,9795 17x10)
+          [e948] StaticText @(262,9809 254x30)
+      [e949] Row @(226,9846 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e950] Cell @(246,9846 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e951] StaticText "xxxxxxxxxxxx.xx.xx" @(262,9853 130x18)
+          [e952] StaticText "52/30/58" @(468,9855 49x16)
+          [e953] StaticText "xxxxxxxxxxx xxxxx" @(262,9872 232x16)
+          [e954] Image desc="xxxxxxxxxxxx" @(500,9875 17x10)
+          [e955] StaticText @(262,9889 254x30)
+      [e956] Row @(226,9926 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e957] Cell @(246,9926 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e958] StaticText "xxxxxxxxxxxx.xx.xx" @(262,9933 130x18)
+          [e959] StaticText "52/30/58" @(468,9935 49x16)
+          [e960] StaticText "xxxxxxxxxxx xxxxx" @(262,9952 232x16)
+          [e961] Image desc="xxxxxxxxxxxx" @(500,9955 17x10)
+          [e962] StaticText @(262,9969 254x30)
+      [e963] Row @(226,10006 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e964] Cell @(246,10006 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e965] Image desc="xxxxxx" @(244,10017 12x10)
+          [e966] StaticText "xxxxxx" @(262,10013 46x18)
+          [e967] StaticText "52/30/58" @(468,10015 49x16)
+          [e968] StaticText "[xxxxxx] xxxx xxxx-xxxxxxx xxxxxxxx xxxxxx xxxxx xx xxxxx xx xxxxxx" @(262,10032 232x16)
+          [e969] Image desc="xxxxxxx" @(500,10035 17x10)
+          [e970] StaticText @(262,10049 254x30)
+      [e971] Row @(226,10086 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e972] Cell @(246,10086 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e973] Image desc="xxxxxx" @(244,10097 12x10)
+          [e974] StaticText "xxxxxxxx" @(262,10093 59x18)
+          [e975] StaticText "52/30/58" @(468,10095 49x16)
+          [e976] StaticText "🏴 xxxxxx xxxxxxx xxxxxxxx xxxxxxx" @(262,10112 232x16)
+          [e977] Image desc="xxxxxxxxxxxx" @(500,10115 17x10)
+          [e978] StaticText @(262,10129 254x30)
+      [e979] Row @(226,10166 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e980] Cell @(246,10166 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e981] StaticText "xxxxx xxxxxx" @(262,10173 80x18)
+          [e982] StaticText "52/30/58" @(468,10175 49x16)
+          [e983] StaticText "xxxxxxxxx xx xxxx xxxxxxxx: x xxxxxxxxx xxxxxxxxx xxxxxxx!" @(262,10192 234x16)
+          [e984] Image desc="xxxxxxx xxx" @(503,10204 2x2)
+          [e985] StaticText @(262,10209 254x30)
+      [e986] Row @(226,10246 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e987] Cell @(246,10246 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e988] StaticText "xxxxxx" @(262,10253 44x18)
+          [e989] StaticText "52/30/58" @(468,10255 49x16)
+          [e990] StaticText "xxx xxx xxxxxxx xx xxx xxxxxx xxxxxxxx" @(262,10272 246x16)
+          [e991] StaticText @(262,10289 254x30)
+      [e992] Row @(226,10326 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e993] Cell @(246,10326 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e994] Image desc="xxxxxx" @(244,10337 12x10)
+          [e995] StaticText "xxx xxxx xxxxxxxxx" @(262,10333 135x18)
+          [e996] StaticText "52/30/58" @(468,10335 49x16)
+          [e997] StaticText "xxxxx xxxxxx xxxxx xxxx xxxxxxxxx xxxxxxxxxx" @(262,10352 246x16)
+          [e998] StaticText @(262,10369 254x30)
+      [e999] Row @(226,10406 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1000] Cell @(246,10406 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1001] StaticText "xxxx - xxxxxxxxx" @(262,10413 114x18)
+          [e1002] StaticText "52/30/58" @(468,10415 49x16)
+          [e1003] StaticText "xxxxx xxxx – xxxxx-xxx, 4xxxx xxxxxx xxxxx, xxxxxx, & xxxxxxxxxxx" @(262,10432 246x16)
+          [e1004] StaticText @(262,10449 254x30)
+      [e1005] Row @(226,10486 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(3)
+target:0x0
+selector:(null)
+        [e1006] Cell @(246,10486 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(3)
+target:0x0
+selector:(null) focused
+          [e1007] Image desc="xxxxxx" @(244,10497 12x10)
+          [e1008] StaticText "xxxxxxxxxx[xxx]" @(262,10493 110x18)
+          [e1009] StaticText "52/30/58" @(468,10495 49x16)
+          [e1010] StaticText "[xxxxxxxxxxx/xxxxxxxx] xxxx xxxxxx-xxxxxx-xxxxxxxx xxxx 43.4.4 xx 43.4.8 (xx #46…" @(262,10512 224x16)
+          [e1011] DisclosureTriangle value="3" desc="6 xxxxxxx xxxxxxxxxxxx" @(493,10512 24x16) actions=press
+          [e1012] StaticText "xxxxx xxxxxx-xxxxxx-xxxxxxxx xxxx 43.4.4 xx 43.4.8. xxxxxxx xxxxx xxxxxxx xxxx x…" @(262,10529 254x30)
+      [e1013] Row @(226,10566 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1014] Cell @(246,10566 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1015] StaticText "xxxxxxxxx xxxx" @(262,10573 102x18)
+          [e1016] StaticText "51/30/58" @(468,10575 49x16)
+          [e1017] StaticText "xxxxxxxxx xxxxxxx xx xxxx xxx xxxxxxx xxxxx xxxxxx" @(262,10592 232x16)
+          [e1018] Image desc="xxxxxxx" @(500,10595 17x10)
+          [e1019] StaticText @(262,10609 254x30)
+      [e1020] Row @(226,10646 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1021] Cell @(246,10646 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1022] Image desc="xxxxxx" @(244,10657 12x10)
+          [e1023] StaticText "xxxx xx" @(262,10653 46x18)
+          [e1024] StaticText "51/30/58" @(468,10655 49x16)
+          [e1025] StaticText "xx xxxxxx: xxxx xxxxxx xxxxx, xxxxxx, xxx-8" @(262,10672 246x16)
+          [e1026] StaticText @(262,10689 254x30)
+      [e1027] Row @(226,10726 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1028] Cell @(246,10726 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1029] Image desc="xxxxxx" @(244,10737 12x10)
+          [e1030] StaticText "xxxxxxxxxxxx.xx.xx" @(262,10733 130x18)
+          [e1031] StaticText "51/30/58" @(468,10735 49x16)
+          [e1032] StaticText "xxxxxxxxxxx xxxxx" @(262,10752 232x16)
+          [e1033] Image desc="xxxxxxxxxxxx" @(500,10755 17x10)
+          [e1034] StaticText @(262,10769 254x30)
+      [e1035] Row @(226,10806 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1036] Cell @(246,10806 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1037] Image desc="xxxxxx" @(244,10817 12x10)
+          [e1038] StaticText "xxxxx xxxxx" @(262,10813 63x18)
+          [e1039] StaticText "51/30/58" @(468,10815 49x16)
+          [e1040] StaticText "xxxxxxxxxx: xxxx 🛠️ xxxxxxxx xxxx xx xxxx x xxx xxx 52, 5358 1xx - 1:63xx (xxx) …" @(262,10832 246x16)
+          [e1041] StaticText @(262,10849 254x30)
+      [e1042] Row @(226,10886 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1043] Cell @(246,10886 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1044] StaticText "xxxxxxx xxxxx" @(262,10893 98x18)
+          [e1045] StaticText "51/30/58" @(468,10895 49x16)
+          [e1046] StaticText "xxx'xx xxxxxxx: xxxxxx'x xxxxxx xxxx xxxxxxx xxxxxxxxx" @(262,10912 246x16)
+          [e1047] StaticText @(262,10929 254x30)
+      [e1048] Row @(226,10966 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1049] Cell @(246,10966 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1050] Image desc="xxxxxx" @(244,10977 12x10)
+          [e1051] StaticText "xxxxx xxxxx" @(262,10973 63x18)
+          [e1052] StaticText "51/30/58" @(468,10975 49x16)
+          [e1053] StaticText "xxxxxxxxxx xxxx xx xxxxxxx xxxxxx: xxxxxxxxx 🛠️ xxxxxxxx xxxx xxxxx xxxxxx xx xx…" @(262,10992 246x16)
+          [e1054] StaticText @(262,11009 254x30)
+      [e1055] Row @(226,11046 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1056] Cell @(246,11046 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1057] StaticText "xxxxxxxxxx | xxxxxxxxxx xxxxx xxxxxxxx xxx xxx xxxxxx" @(262,11053 198x18)
+          [e1058] StaticText "51/30/58" @(468,11055 49x16)
+          [e1059] StaticText "xxxxxx xxxxxx xxxxxxx xxx xxxx xxx xxxxxxxxx" @(262,11072 246x16)
+          [e1060] StaticText @(262,11089 254x30)
+      [e1061] Row @(226,11126 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1062] Cell @(246,11126 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1063] Image desc="xxxxxx" @(244,11137 12x10)
+          [e1064] StaticText "xxxxxxxxxxx" @(262,11133 90x18)
+          [e1065] StaticText "51/30/58" @(468,11135 49x16)
+          [e1066] StaticText "🎉 xxxxxxxxx 58 xxxxx xx xxxxxx" @(262,11152 246x16)
+          [e1067] StaticText @(262,11169 254x30)
+      [e1068] Row @(226,11206 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1069] Cell @(246,11206 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1070] StaticText "xxx xxxx" @(262,11213 66x18)
+          [e1071] Image desc="xxxx xxxxxxxx" @(330,11216 10x10)
+          [e1072] StaticText "51/30/58" @(468,11215 49x16)
+          [e1073] StaticText "xxxxxx xxxxxxxxxxx xxxxx" @(262,11232 232x16)
+          [e1074] Image desc="xxxxxxxxxxxx" @(500,11235 17x10)
+          [e1075] StaticText @(262,11249 254x30)
+      [e1076] Row @(226,11286 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(2)
+target:0x0
+selector:(null)
+        [e1077] Cell @(246,11286 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(2)
+target:0x0
+selector:(null) focused
+          [e1078] StaticText "xxxxx & xxxxx" @(262,11293 91x18)
+          [e1079] StaticText "51/30/58" @(468,11295 49x16)
+          [e1080] StaticText "xxx xxxxxx xxxxx" @(262,11312 224x16)
+          [e1081] DisclosureTriangle value="3" desc="5 xxxxxxx xxxxxxxxxxxx" @(493,11312 24x16) actions=press
+          [e1082] StaticText @(262,11329 254x30)
+      [e1083] Row @(226,11366 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(4)
+target:0x0
+selector:(null)
+        [e1084] Cell @(246,11366 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(4)
+target:0x0
+selector:(null) focused
+          [e1085] StaticText "xxxxx & xxxxx" @(262,11373 90x18)
+          [e1086] StaticText "51/30/58" @(468,11375 49x16)
+          [e1087] StaticText "xxxxxxxxx xxxxxxx xxx xxx xxxxxxxx" @(262,11392 224x16)
+          [e1088] DisclosureTriangle value="3" desc="7 xxxxxxx xxxxxxxxxxxx" @(492,11392 24x16) actions=press
+          [e1089] StaticText @(262,11409 254x30)
+      [e1090] Row @(226,11446 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1091] Cell @(246,11446 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1092] Image desc="xxxxxx" @(244,11457 12x10)
+          [e1093] StaticText "xxxxx xxxxxxx" @(262,11453 98x18)
+          [e1094] StaticText "51/30/58" @(468,11455 49x16)
+          [e1095] StaticText "xxxxxxxxxxxxxxx xxxx" @(262,11472 246x16)
+          [e1096] StaticText @(262,11489 254x30)
+      [e1097] Row @(226,11526 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1098] Cell @(246,11526 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1099] StaticText "xxxxxxxxx xxxx xxxxxxx.xx" @(262,11533 164x18)
+          [e1100] StaticText "51/30/58" @(468,11535 49x16)
+          [e1101] StaticText "⏰ xxxxx xxxx $xxx xxxxxxx xxxxx!" @(262,11552 246x16)
+          [e1102] StaticText @(262,11569 254x30)
+      [e1103] Row @(226,11606 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(2)
+target:0x0
+selector:(null)
+        [e1104] Cell @(246,11606 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:(2)
+target:0x0
+selector:(null) focused
+          [e1105] StaticText "xxxxxxx xx xxxx" @(262,11613 102x18)
+          [e1106] StaticText "51/30/58" @(468,11615 49x16)
+          [e1107] StaticText "xxxx xxxxxxxxx - xxxxxxxxxx xxx" @(262,11632 224x16)
+          [e1108] DisclosureTriangle value="3" desc="5 xxxxxxx xxxxxxxxxxxx" @(493,11632 24x16) actions=press
+          [e1109] StaticText @(262,11649 254x30)
+      [e1110] Row @(226,11686 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1111] Cell @(246,11686 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1112] Image desc="xxxxxx" @(244,11697 12x10)
+          [e1113] StaticText "<xxxxxxxxx.xxxxxxxxxx.xxx.xx.xx>" @(262,11693 198x18)
+          [e1114] StaticText "51/30/58" @(468,11695 49x16)
+          [e1115] StaticText "xxxxxx xxxxx" @(262,11712 246x16)
+          [e1116] StaticText @(262,11729 254x30)
+      [e1117] Row @(226,11766 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1118] Cell @(246,11766 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1119] StaticText "xxx xxxx" @(262,11773 66x18)
+          [e1120] Image desc="xxxx xxxxxxxx" @(330,11776 10x10)
+          [e1121] StaticText "51/30/58" @(468,11775 49x16)
+          [e1122] StaticText "xxxxxx xxxxxxxxxxx xxxxx" @(262,11792 232x16)
+          [e1123] Image desc="xxxxxxxxxxxx" @(500,11795 17x10)
+          [e1124] StaticText @(262,11809 254x30)
+      [e1125] Row @(226,11846 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1126] Cell @(246,11846 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1127] Image desc="xxxxxx" @(244,11857 12x10)
+          [e1128] StaticText "xxx x xxxxxx" @(262,11853 92x18)
+          [e1129] StaticText "51/30/58" @(468,11855 49x16)
+          [e1130] StaticText "xxxxxx xxxxxxxxxx – xxxx 5358" @(262,11872 246x16)
+          [e1131] StaticText @(262,11889 254x30)
+      [e1132] Row @(226,11926 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1133] Cell @(246,11926 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1134] Image desc="xxxxxx" @(244,11937 12x10)
+          [e1135] StaticText "xxxxx" @(262,11933 37x18)
+          [e1136] StaticText "51/30/58" @(468,11935 49x16)
+          [e1137] StaticText "xxxxx xxxxxxxxxx: xxxxx xxxxxx xxxxxx xxxx xxxxx 🚀" @(262,11952 246x16)
+          [e1138] StaticText @(262,11969 254x30)
+      [e1139] Row @(226,12006 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1140] Cell @(246,12006 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1141] Image desc="xxxxxx" @(244,12017 12x10)
+          [e1142] StaticText "xxx" @(262,12013 24x18)
+          [e1143] StaticText "51/30/58" @(468,12015 49x16)
+          [e1144] StaticText "xxxx xxxx xxxxx xxxxxx" @(262,12032 246x16)
+          [e1145] StaticText @(262,12049 254x30)
+      [e1146] Row @(226,12086 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1147] Cell @(246,12086 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1148] StaticText "xxx xxxx" @(262,12093 66x18)
+          [e1149] Image desc="xxxx xxxxxxxx" @(330,12096 10x10)
+          [e1150] StaticText "51/30/58" @(468,12095 49x16)
+          [e1151] StaticText "xxxxxx xxxxxxxxxxx xxxxx" @(262,12112 232x16)
+          [e1152] Image desc="xxxxxxxxxxxx" @(500,12115 17x10)
+          [e1153] StaticText @(262,12129 254x30)
+      [e1154] Row @(226,12166 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1155] Cell @(246,12166 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1156] StaticText "xxxxx xxxxx" @(262,12173 74x18)
+          [e1157] StaticText "51/30/58" @(468,12175 49x16)
+          [e1158] StaticText "xxxxxxxxxx: xxxxx xxxxx xxx xxxxx xxxxx x xxx xxx 51, 5358 43xx - 43:48xx (xxx) …" @(262,12192 246x16)
+          [e1159] StaticText @(262,12209 254x30)
+      [e1160] Row @(226,12246 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1161] Cell @(246,12246 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1162] StaticText "xxx xxxx" @(262,12253 66x18)
+          [e1163] Image desc="xxxx xxxxxxxx" @(330,12256 10x10)
+          [e1164] StaticText "51/30/58" @(468,12255 49x16)
+          [e1165] StaticText "xxxxxx xxxxxxxxxxx xxxxx" @(262,12272 232x16)
+          [e1166] Image desc="xxxxxxxxxxxx" @(500,12275 17x10)
+          [e1167] StaticText @(262,12289 254x30)
+      [e1168] Row @(226,12326 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1169] Cell @(246,12326 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1170] StaticText "xxxxx xxxxxxxxxx xxxxxxxx" @(262,12333 164x18)
+          [e1171] StaticText "51/30/58" @(468,12335 49x16)
+          [e1172] StaticText "xxxx xxxxxxxxxxxx xxxxxx xxx xxxxxxx xx xxxxxxx" @(262,12352 246x16)
+          [e1173] StaticText @(262,12369 254x30)
+      [e1174] Row @(226,12406 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1175] Cell @(246,12406 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1176] StaticText "xxxxx xxxxxxxxxx xxxxxxxx" @(262,12413 164x18)
+          [e1177] StaticText "51/30/58" @(468,12415 49x16)
+          [e1178] StaticText "xxxxxxxxxxxx xxxxxxxxx xxx xxxxxxx xxx xxxxxxxxxx xxxxx 5358" @(262,12432 246x16)
+          [e1179] StaticText @(262,12449 254x30)
+      [e1180] Row @(226,12486 310x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1181] Cell @(246,12486 270x80) actions=name:unread
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused
+          [e1182] StaticText "xxx xxxxxxxxxx xxxx" @(262,12493 130x18)
+          [e1183] StaticText "51/30/58" @(468,12495 49x16)
+          [e1184] StaticText "xxxx xxxxxxx xxx xxxxxxxxxxxx" @(262,12512 232x16)
+          [e1185] Image desc="xxxxxxxxxxxx" @(500,12515 17x10)
+          [e1186] StaticText @(262,12529 254x30)
+      [e1187] Row @(226,12566 310x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null)
+        [e1188] Cell @(246,12566 270x80) actions=name:read
+target:0x0
+selector:(null),name:remind me
+target:0x0
+selector:(null),name:delete
+target:0x0
+selector:(null) focused

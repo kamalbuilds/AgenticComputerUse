@@ -1,0 +1,117 @@
+[e0] Window "xcpkg — xcode" @(0,0 1400x817) actions=raise
+  [e1] SplitGroup "xcpkg" desc="/Users/alice/tools/OpenComputerUse/.progress/spikes/capture/xcpkg" @(0,0 1400x817)
+    [e2] Group desc="navigator" @(8,8 286x801)
+      [e3] RadioGroup @(15,51 272x30)
+        [e4] RadioButton value="1" desc="Project" @(16,52 30x28) actions=press
+        [e5] RadioButton value="0" desc="Source Control" @(46,52 28x28) actions=press
+        [e6] RadioButton value="0" desc="Bookmarks" @(76,52 28x28) actions=press
+        [e7] RadioButton value="0" desc="Find" @(104,52 28x28) actions=press
+        [e8] RadioButton value="0" desc="Issues" @(134,52 28x28) actions=press
+        [e9] RadioButton value="0" desc="Tests" @(163,52 29x28) actions=press
+        [e10] RadioButton value="0" desc="Debug" @(193,52 32x28) actions=press
+        [e11] RadioButton value="0" desc="Breakpoints" @(226,52 32x28) actions=press
+        [e12] RadioButton value="0" desc="Reports" @(258,52 28x28) actions=press
+      [e13] ScrollArea @(8,80 286x685) actions=scrollleftbypage,scrollrightbypage,scrollupbypage,scrolldownbypage
+        [e14] Outline desc="Project Navigator" @(7,87 288x679) actions=showmenu
+          [e15] Row @(8,88 286x22)
+            [e16] Cell @(18,88 266x22) focused
+              [e17] Image "Package" @(34,94 18x11)
+              [e18] TextField value="Tandem" @(55,90 222x18) actions=showmenu,confirm
+              [e19] DisclosureTriangle value="1" @(19,87 15x24) actions=press
+          [e20] Row @(8,110 286x22)
+            [e21] Cell @(18,110 266x22) focused
+              [e22] Image "Swift Source" @(48,116 18x11)
+              [e23] TextField value="Package.swift" @(69,112 208x18) actions=showmenu,confirm
+          [e24] Row @(8,132 286x22)
+            [e25] Cell @(18,132 266x22) focused
+              [e26] Image "Group" @(47,138 20x11)
+              [e27] TextField value="Sources" @(69,134 208x18) actions=showmenu,confirm
+              [e28] DisclosureTriangle value="1" @(33,131 15x24) actions=press
+          [e29] Row @(8,154 286x22)
+            [e30] Cell @(18,154 266x22) focused
+              [e31] Image "Group" @(61,160 20x11)
+              [e32] TextField value="Tandem" @(83,156 194x18) actions=showmenu,confirm
+              [e33] DisclosureTriangle value="0" @(47,153 15x24) actions=press
+          [e34] Row @(8,176 286x22)
+            [e35] Cell @(18,176 266x22) focused
+              [e36] Image "Group" @(61,182 20x11)
+              [e37] TextField value="tandem-cli" @(83,178 194x18) actions=showmenu,confirm
+              [e38] DisclosureTriangle value="0" @(47,175 15x24) actions=press
+          [e39] Row @(8,198 286x22)
+            [e40] Cell @(18,198 266x22) focused
+              [e41] Image "Group" @(61,204 20x11)
+              [e42] TextField value="TandemCore" @(83,200 194x18) actions=showmenu,confirm
+              [e43] DisclosureTriangle value="0" @(47,197 15x24) actions=press
+          [e44] Row @(8,220 286x22)
+            [e45] Cell @(18,220 266x22) focused
+              [e46] Image "Group" @(61,226 20x11)
+              [e47] TextField value="TandemVoice" @(83,222 194x18) actions=showmenu,confirm
+              [e48] DisclosureTriangle value="0" @(47,219 15x24) actions=press
+          [e49] Row @(8,242 286x22)
+            [e50] Cell @(18,242 266x22) focused
+              [e51] Image "Group" @(47,248 20x11)
+              [e52] TextField value="Tests" @(69,244 208x18) actions=showmenu,confirm
+              [e53] DisclosureTriangle value="1" @(33,241 15x24) actions=press
+          [e54] Row @(8,264 286x22)
+            [e55] Cell @(18,264 266x22) focused
+              [e56] Image "Group" @(61,270 20x11)
+              [e57] TextField value="TandemAppTests" @(83,266 194x18) actions=showmenu,confirm
+              [e58] DisclosureTriangle value="0" @(47,263 15x24) actions=press
+          [e59] Row @(8,286 286x22)
+            [e60] Cell @(18,286 266x22) focused
+              [e61] Image "Group" @(61,292 20x11)
+              [e62] TextField value="TandemCoreTests" @(83,288 194x18) actions=showmenu,confirm
+              [e63] DisclosureTriangle value="0" @(47,285 15x24) actions=press
+          [e64] Row @(8,308 286x22)
+            [e65] Cell @(18,308 266x22) focused
+              [e66] Image "Group" @(61,314 20x11)
+              [e67] TextField value="TandemVoiceTests" @(83,310 194x18) actions=showmenu,confirm
+              [e68] DisclosureTriangle value="0" @(47,307 15x24) actions=press
+          [e69] Column @(18,88 266x677)
+      [e70] TextField "Filter" desc="Project navigator filter" @(43,772 244x30) actions=showmenu,confirm
+        [e71] CheckBox "Recent files" value="0" @(244,778 16x17) actions=press
+        [e72] CheckBox "Files with source-control status" value="0" @(264,778 16x17) actions=press
+        [e73] Button desc="Icon View Drop Down" @(50,779 23x16) actions=press
+          [e74] Image @(49,782 24x11)
+      [e75] MenuButton @(24,778 17x18) actions=showmenu,press
+    [e76] Splitter value="294" @(294,52 0x765) disabled
+    [e77] Group desc="editor area" @(0,0 1400x817)
+      [e78] Group desc="New Editor" @(0,0 1400x817)
+        [e79] Group desc="New Editor" @(0,0 1400x817)
+          [e80] Group desc="Jump Bar" @(0,52 1400x33) actions=showmenu
+            [e81] MenuButton desc="Related Items" @(302,52 23x28) actions=showmenu,press
+            [e82] MenuButton desc="Show Previous Location in History" @(334,52 18x28) actions=showmenu,press
+            [e83] MenuButton desc="Show Next Location in History" @(352,52 18x28) actions=showmenu,press
+            [e84] MenuButton @(1364,52 28x28) actions=showmenu,press
+            [e85] PopUpButton value="No Selection" @(370,52 88x28) actions=press,showmenu
+      [e86] Group desc="debug bar" @(294,781 1106x36)
+        [e87] Button value="1" desc="Breakpoints" @(302,781 30x36) actions=press
+        [e88] Button desc="show debug area" @(1358,781 30x36) actions=press
+  [e89] Toolbar @(0,0 1400x52) actions=showmenu
+    [e90] RadioGroup @(96,11 66x30)
+      [e91] RadioButton value="1" desc="Navigators" @(96,12 31x28) actions=press
+      [e92] RadioButton value="0" desc="Coding Assistant" @(128,12 32x28) actions=press
+    [e93] Group "Run/Stop" @(232,11 59x30)
+      [e94] Button desc="Stop" @(233,12 28x28) actions=press disabled
+      [e95] Button desc="Run" @(262,12 28x28) actions=press,showmenu
+    [e96] Button value="xcpkg, main" desc="Branch Chooser" @(298,0 148x52) actions=press,name:move previous
+target:0x0
+selector:(null),name:move next
+target:0x0
+selector:(null),name:remove from toolbar
+target:0x0
+selector:(null)
+    [e97] Group desc="Activity View" @(572,14 552x24)
+      [e98] List desc="path" @(576,13 218x26)
+        [e99] PopUpButton value="Tandem-Package" desc="Active Scheme" @(578,14 132x24) actions=press,showmenu
+        [e100] PopUpButton value="My Mac" desc="Active Run Destination" @(710,14 84x24) actions=press,showmenu
+      [e101] StaticText "Indexing │ Processing files" @(952,18 139x16)
+      [e102] Button value="77% completed" desc="Actions, 1" @(1096,18 16x16) actions=press
+    [e103] Button desc="Show Inspector" @(1348,0 48x52) actions=press,name:move previous
+target:0x0
+selector:(null),name:remove from toolbar
+target:0x0
+selector:(null)
+  [e104] Button "CloseButton" @(18,18 16x16) actions=press
+  [e105] Button "FullScreenButton" @(64,18 16x16) actions=press,zoomwindow,showmenu
+  [e106] Button "MinimizeButton" @(41,18 16x16) actions=press
