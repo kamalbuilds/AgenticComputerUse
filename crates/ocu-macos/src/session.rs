@@ -725,6 +725,24 @@ impl MacSession {
         }
     }
 
+    fn press(&mut self, window: Option<u64>, el: &Element) -> Result<()> {
+        let aimed = ax::Aimed { el, pid: self.pid };
+        ax::press(&aimed, |at| {
+            let id = el.element("AXWindow").and_then(|w| w.window_id());
+            let w = self.window(id.map(u64::from).or(window))?;
+            self.perform(
+                Some(w.id),
+                &Action::Click {
+                    x: at.x - w.frame.x,
+                    y: at.y - w.frame.y,
+                    button: MouseButton::Left,
+                    count: 1,
+                    modifiers: None,
+                },
+            )
+        })
+    }
+
     /// Presses an element in a browser's page. A bare AXPress leaves the
     /// browser's keyboard focus where it was (typing after pressing a field
     /// goes on into the address bar) and never gives the document focus (a
@@ -1059,6 +1077,11 @@ impl Session for MacSession {
                 let action = ax::action_name(name.as_deref().unwrap_or("press"));
                 if (self.chromium || self.gecko) && action == "AXPress" && ax::in_web_area(&el) {
                     return self.press_in_page(&el);
+                }
+                // A click comes unnamed; an action asked for by name is only
+                // that action.
+                if name.is_none() {
+                    return self.press(window, &el);
                 }
                 return el.perform(&action);
             }

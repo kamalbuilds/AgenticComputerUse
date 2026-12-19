@@ -362,3 +362,47 @@ fn the_focused_element_is_listed_or_not_claimed() {
         seen(offscreen).1
     );
 }
+
+/// The engine does not read into the off-screen rows of a long list. On the
+/// captured Mail window that changes nothing the model is told.
+#[test]
+fn offscreen_rows_need_no_contents() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/large");
+    let tree = std::fs::read_to_string(dir.join("mail.txt")).unwrap();
+    let depth = |line: &str| line.len() - line.trim_start().len();
+    let below = |line: &str| {
+        line.rsplit_once(" @(")
+            .and_then(|(_, f)| f.split_once(',')?.1.split(' ').next()?.parse::<f64>().ok())
+            .is_some_and(|y| y > 900.0)
+    };
+    let mut bare = String::new();
+    let (mut row, mut inside, mut cut) = (None, false, 0);
+    for line in tree.lines() {
+        // Custom action names run on over further lines of their element.
+        if line.trim_start().starts_with("[e") {
+            inside = row.is_some_and(|d| depth(line) > d);
+            if inside {
+                cut += 1;
+            } else {
+                row = (line.trim_start().split(' ').nth(1) == Some("Row") && below(line))
+                    .then(|| depth(line));
+            }
+        }
+        if !inside {
+            bare.push_str(line);
+            bare.push('\n');
+        }
+    }
+    assert!(cut > 500, "only {cut} elements cut");
+    // Ids are numbered over the lines read, so they differ.
+    let unnumbered = |digest: String| {
+        let mut parts = digest.split('e');
+        let mut out = parts.next().unwrap().to_string();
+        for part in parts {
+            out.push('e');
+            out.push_str(part.trim_start_matches(|c: char| c.is_ascii_digit()));
+        }
+        out
+    };
+    assert_eq!(unnumbered(seen(&bare).1), unnumbered(seen(&tree).1));
+}
