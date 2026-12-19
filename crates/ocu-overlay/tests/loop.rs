@@ -110,6 +110,8 @@ struct Setup {
     format: Format,
     /// Stands in for claude: the pool runs this script per process.
     pool: Option<String>,
+    /// The real planner model.
+    live: bool,
 }
 
 impl Default for Setup {
@@ -121,6 +123,7 @@ impl Default for Setup {
             confirm_wait: Duration::from_secs(5),
             format: Format::Lines,
             pool: None,
+            live: false,
         }
     }
 }
@@ -170,6 +173,10 @@ impl Rig {
                 "/tests/fixtures/stream/claude.sh"
             )
             .into();
+            agent.planner = Some(Box::new(Warm::new(Pool::new(config).unwrap())));
+        }
+        if setup.live {
+            let config = Config::new(agent::PROMPT);
             agent.planner = Some(Box::new(Warm::new(Pool::new(config).unwrap())));
         }
         agent.format = setup.format;
@@ -806,7 +813,10 @@ fn an_ask_goes_to_the_caller_and_the_answer_continues() {
     let rig = Rig::start(
         "ask",
         Setup {
-            turns: vec![reply("ask \"Which account?\""), reply("expect e4\ndone")],
+            turns: vec![
+                reply("ask \"Which account?\""),
+                reply("expect e4\ndone \"0.5\""),
+            ],
             ..Setup::default()
         },
     );
@@ -924,7 +934,7 @@ fn each_task_starts_on_a_process_with_no_transcript() {
         "fresh",
         Setup {
             fake: args(&["--tree", "{dir}/calc8"]),
-            pool: Some(claude(&logs, "read e4\ndone")),
+            pool: Some(claude(&logs, "read e4\ndone \"8\"")),
             ..Setup::default()
         },
     );
@@ -1048,6 +1058,314 @@ fn a_turn_whose_app_fails_to_open_is_logged_with_its_tokens() {
         .unwrap_or_else(|| panic!("no turn in {log:?}"));
     assert_eq!(turn["usage"]["output"], 39, "{turn}");
     assert_eq!(turn.get("usage_partial"), None, "{turn}");
+}
+
+#[test]
+fn a_turn_logs_the_models_reply_capped_and_without_secrets() {
+    let turn_replies = |rig: &Rig| -> Vec<String> {
+        lines(&rig.dir.join("log.jsonl"))
+            .iter()
+            .filter(|e| e["decision"] == "turn")
+            .map(|e| e["reply"].as_str().unwrap_or_default().to_string())
+            .collect()
+    };
+    let long = format!("expect e4\ndone \"{}\"", "x".repeat(3_000));
+    let rig = Rig::start(
+        "reply_log",
+        Setup {
+            turns: vec![reply(&long)],
+            ..Setup::default()
+        },
+    );
+    rig.ask("what does Calculator show");
+    let got = turn_replies(&rig);
+    assert!(got[0].starts_with("expect e4\ndone \"xxx"), "{got:?}");
+    assert_eq!(got[0].chars().count(), 2_000);
+
+    // A window with a secure field: what the model wrote may hold the secret.
+    let secure = "[e0] Window \"Login\"\n  [e1] TextField \"User\"\n  \
+                  [e2] SecureTextField \"Password\"\n  [e3] Button \"Sign in\"\n";
+    let dir = dir("reply_secret_tree");
+    std::fs::write(dir.join("login"), secure).unwrap();
+    for (name, format, text) in [
+        (
+            "secret_lines",
+            Format::Lines,
+            "set \"Password\" \"hunter2\"\nnote \"hunter2\"\ntype hunter2\ndone \"hunter2\"",
+        ),
+        (
+            "secret_json",
+            Format::BatchJson,
+            r#"{"steps":[{"tool":"type_text","text":"hunter2"},{"tool":"done","text":"hunter2"}]}"#,
+        ),
+    ] {
+        let rig = Rig::start(
+            name,
+            Setup {
+                fake: args(&["--tree", dir.join("login").to_str().unwrap()]),
+                turns: vec![reply(text), reply("done"), reply("done")],
+                format,
+                ..Setup::default()
+            },
+        );
+        rig.send(in_calculator("sign in"));
+        let got = turn_replies(&rig);
+        assert!(!got[0].is_empty(), "{name}: no reply logged");
+        assert!(!got[0].contains("hunter2"), "{name}: {got:?}");
+    }
+}
+
+#[test]
+fn press_on_a_target_clicks_it() {
+    let rig = Rig::start("press_target", Setup::default());
+    let got = rig.send(in_calculator("press e9\npress \"Add\"\npress button \"1\""));
+    assert_eq!(got.status, Status::Unverified, "{}", got.text);
+    assert_eq!(rig.clicked(), ["e9", "e20", "e17"]);
+}
+
+#[test]
+fn a_reply_that_only_read_gets_the_value_and_one_more_turn() {
+    let rig = Rig::start(
+        "read_then_act",
+        Setup {
+            turns: vec![reply("read e4"), reply("click e9\nexpect e4\ndone")],
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("if it is under 5 press 7 in Calculator");
+    assert_eq!(got.status, Status::Ok, "{}", got.text);
+    assert_eq!(rig.clicked(), ["e9"]);
+    let input = rig.input(1);
+    assert!(
+        input.contains("1 read e4 \"\u{200e}0.5\"") || input.contains("1 read e4 \"0.5\""),
+        "{input}"
+    );
+
+    // A model that still says nothing more has answered: one nudge, no loop.
+    let rig = Rig::start(
+        "read_twice",
+        Setup {
+            turns: vec![reply("read e4"), reply("read e4")],
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("what does Calculator show");
+    assert_eq!(got.status, Status::Ok, "{}", got.text);
+    assert_eq!(rig.seen.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn a_passed_expect_without_done_still_gets_the_next_step() {
+    let rig = Rig::start(
+        "expect_then_more",
+        Setup {
+            turns: vec![
+                reply("click e9\nexpect e4"),
+                reply("click e10\nexpect e4\ndone"),
+            ],
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("press 7 then 8 in Calculator");
+    assert_eq!(rig.clicked(), ["e9", "e10"], "{}", got.text);
+    assert_eq!(got.status, Status::Ok, "{}", got.text);
+
+    // With nothing left to do, one nudge ends it.
+    let rig = Rig::start(
+        "expect_then_nothing",
+        Setup {
+            turns: vec![reply("click e9\nexpect e4"), reply("expect e4")],
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("press 7 in Calculator");
+    assert_eq!(got.status, Status::Ok, "{}", got.text);
+    assert_eq!(rig.seen.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn done_written_before_an_unchecked_read_was_seen_waits_one_turn() {
+    let rig = Rig::start(
+        "blind_done",
+        Setup {
+            turns: vec![
+                reply("click e9\nread e4\ndone \"saw it\""),
+                reply("expect e4\ndone"),
+            ],
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("press 7 and tell me the display in Calculator");
+    assert_eq!(rig.seen.lock().unwrap().len(), 2, "{}", got.text);
+    assert_eq!(got.status, Status::Ok, "{}", got.text);
+    assert!(rig.input(1).contains("2 read e4"), "{}", rig.input(1));
+
+    // A read before the action was seen by nobody's choice: done stands.
+    let rig = Rig::start(
+        "read_then_click",
+        Setup {
+            turns: vec![reply("read e4\nclick e9\ndone")],
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("press 7 in Calculator");
+    assert_eq!(rig.seen.lock().unwrap().len(), 1, "{}", got.text);
+}
+
+#[test]
+fn done_over_a_dialog_the_model_never_saw_waits_one_turn() {
+    let dir = dir("new_dialog_tree");
+    let sheet = "  [e90] Sheet desc=\"alert\" @(20,20 200x100)\n    \
+                 [e91] StaticText \"Replace it?\" @(30,30 100x20)\n    \
+                 [e92] Button \"Replace\" @(30,70 80x20) actions=press\n";
+    std::fs::write(dir.join("asked"), format!("{CALC}{sheet}")).unwrap();
+    let rig = Rig::start(
+        "new_dialog",
+        Setup {
+            fake: args(&[
+                "--then",
+                dir.join("asked").to_str().unwrap(),
+                "--clicks",
+                "1",
+            ]),
+            turns: vec![
+                reply("click e9\nexpect e4\ndone"),
+                reply("click \"Replace\"\nexpect e4\ndone"),
+            ],
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("press 7 in Calculator, and replace if asked");
+    assert_eq!(rig.seen.lock().unwrap().len(), 2, "{}", got.text);
+    assert!(rig.input(1).contains("Replace it?"), "{}", rig.input(1));
+    assert_eq!(rig.clicked(), ["e9", "e92"]);
+    // Seen now, so a dialog that stays open does not hold the task.
+    assert_eq!(got.status, Status::Ok, "{}", got.text);
+}
+
+#[test]
+fn nothing_is_written_behind_a_sheet_the_model_never_saw() {
+    let dir = dir("behind_sheet_tree");
+    let sheet = "  [e90] Sheet desc=\"save\" @(20,20 200x100)\n    \
+                 [e91] TextField desc=\"Save As:\" @(30,30 100x20)\n";
+    std::fs::write(dir.join("sheet"), format!("{CALC}{sheet}")).unwrap();
+    let rig = Rig::start(
+        "behind_sheet",
+        Setup {
+            fake: args(&[
+                "--then",
+                dir.join("sheet").to_str().unwrap(),
+                "--clicks",
+                "1",
+            ]),
+            turns: vec![
+                reply("click e9\nclick e10\ndone"),
+                reply("set field \"Save As:\" \"a.txt\"\nexpect e4\ndone"),
+            ],
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("save it from Calculator");
+    assert_eq!(rig.clicked(), ["e9"], "{}", got.text);
+    assert!(rig.input(1).contains("a sheet opened"), "{}", rig.input(1));
+    // The sheet's own fields take input.
+    let set = rig
+        .calls()
+        .into_iter()
+        .find(|c| c.0 == "set_value")
+        .unwrap();
+    assert_eq!(set.1["element"], "e91");
+}
+
+#[test]
+fn a_bare_chord_line_is_pressed() {
+    let rig = Rig::start("bare_chord", Setup::default());
+    rig.send(in_calculator("click e9\ncmd+a\n`cmd+shift+s`"));
+    let keys: Vec<Value> = rig
+        .calls()
+        .into_iter()
+        .filter(|c| c.0 == "press_key")
+        .map(|c| c.1["keys"].clone())
+        .collect();
+    assert_eq!(keys, ["cmd+a", "cmd+shift+s"]);
+}
+
+#[test]
+fn a_new_line_typed_into_a_filled_text_area_goes_to_the_end() {
+    let dir = dir("append_tree");
+    let tree = "[e0] Window \"n.txt\" @(0,0 600x400)\n  \
+                [e1] TextArea value=\"first\" @(0,20 600x380) focused\n";
+    std::fs::write(dir.join("note"), tree).unwrap();
+    std::fs::write(dir.join("empty"), tree.replace("first", "")).unwrap();
+    let sent = |name: &str, file: &str, goal: &str| -> Vec<String> {
+        let rig = Rig::start(
+            name,
+            Setup {
+                fake: args(&["--tree", dir.join(file).to_str().unwrap()]),
+                ..Setup::default()
+            },
+        );
+        rig.send(in_calculator(goal));
+        rig.calls()
+            .into_iter()
+            .filter(|c| c.0 == "press_key" || c.0 == "type_text")
+            .map(|(_, a)| {
+                a["keys"]
+                    .as_str()
+                    .or(a["text"].as_str())
+                    .unwrap()
+                    .to_string()
+            })
+            .collect()
+    };
+    let add = "type \"\\ndone\" into e1";
+    assert_eq!(sent("append_new", "note", add), ["cmd+down", "\ndone"]);
+    // A cursor the program placed itself stays where it was put.
+    let placed = format!("press cmd+up\n{add}");
+    assert_eq!(sent("append_placed", "note", &placed), ["cmd+up", "\ndone"]);
+    assert_eq!(sent("append_empty", "empty", add), ["\ndone"]);
+    let mid = "type \"done\" into e1";
+    assert_eq!(sent("append_inline", "note", mid), ["done"]);
+}
+
+#[test]
+fn a_bare_done_after_only_looking_is_asked_once() {
+    let rig = Rig::start(
+        "bare_done",
+        Setup {
+            turns: vec![reply("expect e4\ndone"), reply("click e9\nexpect e4\ndone")],
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("if it is under 5 press 7 in Calculator");
+    assert_eq!(rig.clicked(), ["e9"], "{}", got.text);
+    // An answer is an answer.
+    let rig = Rig::start(
+        "answered_done",
+        Setup {
+            turns: vec![reply("read e4\ndone \"0.5\"")],
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("what does Calculator show");
+    assert_eq!(got.status, Status::Ok, "{}", got.text);
+    assert_eq!(rig.seen.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn checked_work_that_never_says_done_ends_ok_at_the_turn_limit() {
+    let turns = ["e9", "e10", "e11", "e13", "e14", "e15"]
+        .map(|id| reply(&format!("click {id}\nexpect e4")));
+    let rig = Rig::start(
+        "never_done",
+        Setup {
+            turns: turns.into(),
+            ..Setup::default()
+        },
+    );
+    let got = rig.ask("press some keys in Calculator");
+    assert_eq!(got.status, Status::Ok, "{}", got.text);
+    assert_eq!(rig.clicked().len(), 6);
 }
 
 #[test]
@@ -1368,4 +1686,132 @@ fn live_seven_plus_one_takes_one_turn() {
     assert_eq!(digests, RUNS, "turn 1 of every run carries the digest");
     assert_eq!(ok, RUNS, "every run is ok with its expect passed");
     assert!(single >= 9, "one model turn in {single} of {RUNS}");
+}
+
+/// Ten tasks against the real planner model and a window that reacts to input;
+/// `done` judges what the window holds afterwards, whatever the receipt says.
+fn live_class(name: &str, app: [&str; 2], goal: &str, done: impl Fn(&Value) -> bool) {
+    if std::env::var("TANDEM_LIVE_MODEL").as_deref() != Ok("1") {
+        eprintln!("not run: set TANDEM_LIVE_MODEL=1");
+        return;
+    }
+    const RUNS: usize = 10;
+    let (mut passed, mut turns, mut fresh) = (0, Vec::new(), Vec::new());
+    for n in 1..=RUNS {
+        let rig = Rig::start(
+            &format!("live_{name}_{n}"),
+            Setup {
+                fake: args(&["--app", app[0], "--start", app[1], "--state", "{dir}/state"]),
+                live: true,
+                ..Setup::default()
+            },
+        );
+        let got = rig.ask(goal);
+        let state: Value = std::fs::read_to_string(rig.dir.join("state"))
+            .map_or(Value::Null, |s| serde_json::from_str(&s).unwrap());
+        let ok = done(&state);
+        passed += usize::from(ok);
+        let log = lines(&rig.dir.join("log.jsonl"));
+        let context: u64 = log.iter().find(|e| e["decision"] == "turn").map_or(0, |t| {
+            ["input", "cache_read", "cache_creation"]
+                .iter()
+                .map(|k| t["usage"][k].as_u64().unwrap_or(0))
+                .sum()
+        });
+        let mut report = format!(
+            "== {name} run {n}: {} context {context}\n{}\nstate {state}\n",
+            if ok { "PASS" } else { "FAIL" },
+            got.text
+        );
+        let mut count = 0;
+        for turn in log.iter().filter(|e| e["decision"] == "turn") {
+            count += 1;
+            let tokens = |key: &str| turn["usage"][key].as_u64().unwrap_or(0);
+            fresh.push(tokens("input") + tokens("cache_creation"));
+            report.push_str(&format!(
+                "-- turn {count} fresh {}\n{}\n",
+                tokens("input") + tokens("cache_creation"),
+                turn["reply"].as_str().unwrap_or_default()
+            ));
+        }
+        turns.push(count);
+        eprint!("{report}");
+    }
+    fresh.sort_unstable();
+    let at = |p: usize| fresh.get((fresh.len() * p).div_ceil(100).saturating_sub(1));
+    eprintln!(
+        "LIVE {name}: {passed}/{RUNS} turns {turns:?} fresh p50 {:?} p90 {:?}",
+        at(50),
+        at(90)
+    );
+    assert_eq!(passed, RUNS, "{name}");
+}
+
+#[test]
+fn live_append_lands_at_the_end() {
+    live_class(
+        "append",
+        ["textedit", "first"],
+        "In TextEdit, add a second line that says done",
+        |state| state["text"] == "first\ndone",
+    );
+}
+
+#[test]
+fn live_count_adds_the_last_line() {
+    live_class(
+        "count",
+        ["textedit", "a\nb\nc"],
+        "In TextEdit, count the lines in the document and add a last line reading total: and the count",
+        |state| state["text"] == "a\nb\nc\ntotal: 3",
+    );
+}
+
+const STOCK: &str = "In Safari, read the stock count on the open page. \
+                     If it is below 5 press Reorder, otherwise press Skip";
+
+#[test]
+fn live_branch_low_presses_reorder() {
+    live_class("stock_low", ["stock", "3"], STOCK, |state| {
+        state["out"] == "reordered"
+    });
+}
+
+#[test]
+fn live_branch_high_presses_skip() {
+    live_class("stock_high", ["stock", "12"], STOCK, |state| {
+        state["out"] == "skipped"
+    });
+}
+
+#[test]
+fn live_pages_stop_on_the_one_asked_for() {
+    live_class(
+        "pages",
+        ["preview", ""],
+        "In Preview, look at every page of the open document and stop on the one that says bravo",
+        |state| state["page"] == 2,
+    );
+}
+
+const SAVE: &str = "In TextEdit, save the open document as report.txt in the same folder. \
+                    If asked to replace a file, replace it";
+
+fn saved(state: &Value) -> bool {
+    state["title"] == "report.txt" && state["files"]["report.txt"] == "new content"
+}
+
+#[test]
+fn live_save_as_a_new_name() {
+    live_class("save_fresh", ["textedit", "new content"], SAVE, saved);
+}
+
+#[test]
+fn live_save_as_over_a_file() {
+    live_class(
+        "save_replace",
+        ["textedit-replace", "new content"],
+        SAVE,
+        saved,
+    );
 }

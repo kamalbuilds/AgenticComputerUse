@@ -5,7 +5,7 @@
 //! target = handle | quoted | role quoted ;            e12 | "Send" | button "7"
 //! open "App" [on ios|android|phone]
 //! click|double|right target      set target "value"   type "text" [into target]
-//! press chord { chord }          scroll dir [pages] [in target]
+//! press chord { chord } | target (a click)      scroll dir [pages] [in target]
 //! select "option" in target      wait target [gone] [N ms]
 //! expect target [=|~ "value"]    read target          look [target]
 //! shortcut "name" ["input"]      note|say|ask "text"  done ["text"]
@@ -31,7 +31,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Map, Value};
 
-const VERBS: [&str; 18] = [
+pub const VERBS: [&str; 18] = [
     "open", "click", "double", "right", "set", "type", "press", "scroll", "select", "wait",
     "expect", "read", "look", "shortcut", "note", "say", "ask", "done",
 ];
@@ -209,6 +209,15 @@ pub fn compile(line: &str) -> Result<Option<Compiled>, String> {
         } else {
             Ok(None)
         };
+    }
+    // "cmd+down" alone on a line is a key press with the verb left out.
+    if !optional && s.contains('+') {
+        if let Ok(keys) = chords(s) {
+            return Ok(Some(Compiled::Steps {
+                steps: vec![step(Some("press_key"), None, json!({ "keys": keys }))],
+                check: None,
+            }));
+        }
     }
     let mut lexer = Lexer(rest);
     if !capital && lexer.target().is_ok() && lexer.end().is_ok() {
@@ -415,10 +424,17 @@ fn statement(verb: &str, rest: &str, optional: bool) -> Result<Compiled, String>
                 vec![typing]
             }
         }
-        "press" => {
-            let keys = chords(std::mem::take(&mut lx.0))?;
-            vec![step(Some("press_key"), None, json!({ "keys": keys }))]
-        }
+        "press" => match chords(lx.0) {
+            Ok(keys) => {
+                lx.0 = "";
+                vec![step(Some("press_key"), None, json!({ "keys": keys }))]
+            }
+            // `press e5` and `press button "Skip"` mean the button, not a key.
+            Err(why) => {
+                let target = lx.target().map_err(|_| why)?;
+                vec![step(Some("click"), Some(target), Value::Null)]
+            }
+        },
         "scroll" => {
             let direction = lx.peek().to_ascii_lowercase();
             let (x, y) = match direction.as_str() {

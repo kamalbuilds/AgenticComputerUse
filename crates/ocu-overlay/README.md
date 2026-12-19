@@ -49,13 +49,24 @@ A goal made of command lines runs with no model. A goal in plain words goes to t
 | `open "App"` | Starts or joins an installed app. Command names and paths are refused. |
 | `click`, `double`, `right` | Presses a target. |
 | `set TARGET "value"`, `select "option" in TARGET` | Writes a value. |
-| `type "text" [into TARGET]`, `press CHORD` | Sends keystrokes. |
+| `type "text" [into TARGET]`, `press CHORD` | Sends keystrokes. A chord alone on a line, such as `cmd+down`, is pressed; `press` with a target clicks it. |
 | `scroll up\|down\|left\|right [N] [in TARGET]` | Scrolls. |
 | `wait TARGET [gone] [N ms]`, `read TARGET` | Waits for or reads an element. |
 | `expect TARGET [= "value" or ~ "part"]` | Checks the result. A passed check is what makes a receipt `ok`. |
 | `note`, `say`, `ask`, `done` | Keeps a fact, tells the user, asks the caller, ends. |
 
 A target is an id from the digest (`e9`), a name in quotes, or a role and a name (`button "7"`). A `?` before a line skips it when the target is absent. When several elements share a name, an action takes the one that can be pressed and a read takes the other.
+
+### When a task ends
+
+A task ends on `done`. The model gets one more turn first when:
+
+- its reply checked or read something and left out `done`, so a value it read can steer the next step;
+- it wrote `done` right after reading something its own reply had changed;
+- it wrote a bare `done` after only looking;
+- a sheet or alert opened that was not on the screen it was given.
+
+Input aimed behind a sheet the model has not seen is refused, so it never lands in the document underneath. A new line typed into a text area that has text, before any key of the task's own has moved the cursor, goes to the end of the text.
 
 ### The planner model
 
@@ -68,9 +79,9 @@ The agent keeps warm `claude` processes (Haiku, no tools, no settings, no projec
 
 Both formats go through the same target check, policy, confirm and log, and give the same receipts. The agent reads the variable when it starts.
 
-The log gets one `turn` entry per model turn, with the stage times in `stages_ns` and the tokens in `usage` (`input`, `cache_read`, `cache_creation`, `output`). `usage_partial` marks a reply that was stopped early, whose count covers its start.
+The log gets one `turn` entry per model turn, with the model's text in `reply` (up to 2,000 characters; verbs and ids only when the window held a secure field), the stage times in `stages_ns` and the tokens in `usage` (`input`, `cache_read`, `cache_creation`, `output`). `usage_partial` marks a reply that was stopped early, whose count covers its start.
 
-The live test runs `ocu-guard do "7 plus 1 in Calculator"` ten times against the real model, with a stand-in engine:
+The live tests run against the real model with a stand-in engine. One runs `ocu-guard do "7 plus 1 in Calculator"` ten times. The others give it a window that reacts to input (a text document, a web page, a PDF) and judge what the window holds after ten tasks each: appending text, branching on a value, paging through a document and saving under a new name.
 
 ```sh
 TANDEM_LIVE_MODEL=1 cargo test -p ocu-overlay --test loop live_ -- --nocapture
