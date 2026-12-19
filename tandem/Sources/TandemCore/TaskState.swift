@@ -17,6 +17,15 @@ public enum PillState: String, CaseIterable, Sendable {
     }
 }
 
+/// Environment for the engine and guard children. OCU_BUNDLE=1 switches on the guards that only hold for an installed app.
+public func childEnvironment(base: [String: String], socket: String, supportDir: String) -> [String: String] {
+    var env = base
+    env["OCU_SOCKET"] = socket
+    env["TANDEM_SUPPORT_DIR"] = supportDir
+    env["OCU_BUNDLE"] = "1"
+    return env
+}
+
 public struct PendingConfirm: Equatable, Sendable {
     public var id: String
     public var what: String
@@ -77,9 +86,13 @@ public struct TaskState: Sendable {
         bubble = nil
     }
 
-    /// Push to talk ended with no recognizer attached: nothing was said, so nothing runs.
-    public mutating func cancelListening() {
-        if state == .listening { state = .idle }
+    /// Push to talk ended with nothing said: nothing runs. Returns the resume owed to the guard,
+    /// which paused when the key went down, or nil when we were not listening.
+    @discardableResult
+    public mutating func cancelListening() -> AppToGuard? {
+        guard state == .listening else { return nil }
+        state = busy ? .working : .idle
+        return .resume
     }
 
     /// An utterance (voice final or typed line) went to the guard.
@@ -126,7 +139,7 @@ public struct TaskState: Sendable {
             if state != .paused, state != .waiting { state = .working }
             text = Self.clip(line)
         case .confirm(let id, let what):
-            guard busy else { return }
+            busy = true
             confirms.present(id: id, what: what, now: now)
             state = .waiting
         case .say(let s):

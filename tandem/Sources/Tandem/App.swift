@@ -74,9 +74,8 @@ final class TandemController {
         var problems: [String] = []
         do {
             let dir = try SupportDirectory.ensure()
-            var env = ProcessInfo.processInfo.environment
-            env["OCU_SOCKET"] = SupportDirectory.engineSocket(dir)
-            env["TANDEM_SUPPORT_DIR"] = dir.path
+            let env = childEnvironment(base: ProcessInfo.processInfo.environment,
+                                       socket: SupportDirectory.engineSocket(dir), supportDir: dir.path)
             if let e = Siblings.url("opencomputeruse") {
                 let proc = EngineProcess(executable: e, environment: env)
                 try proc.start()
@@ -134,7 +133,7 @@ final class TandemController {
             client?.send(.pttDown(tsNs: uptimeNanos()))
             onPushToTalk?(true)
         case .pttUp:
-            if let hook = onPushToTalk { hook(false) } else { task.cancelListening() }
+            if let hook = onPushToTalk { hook(false) } else if let r = task.cancelListening() { client?.send(r) }
         case .pause:
             guard task.busy, task.state != .paused else { break }
             client?.send(.pause)
@@ -181,6 +180,11 @@ final class TandemController {
 
     private func send(utterance: String, _ m: AppToGuard) {
         clearWork?.cancel()
+        if utterance.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if let r = task.cancelListening() { client?.send(r) }
+            render()
+            return
+        }
         guard let c = client, c.send(m) else {
             _ = task.killed(reason: "Guard is not running")
             scheduleClear(after: 4)

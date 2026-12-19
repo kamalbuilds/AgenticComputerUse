@@ -53,10 +53,9 @@ import Testing
         #expect(!s.busy && s.state == .error && s.confirm == nil)
     }
 
-    @Test func guardChatterWhileIdleDoesNotWakeThePill() {
+    @Test func stepChatterWhileIdleDoesNotWakeThePill() {
         var s = TaskState()
         s.apply(.step(n: 1, tool: "click", ms: 1, line: "x"), now: 0)
-        s.apply(.confirm(id: "c1", what: "Send"), now: 0)
         #expect(s.state == .idle && s.confirm == nil)
     }
 
