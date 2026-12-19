@@ -273,12 +273,48 @@ mod replay {
                 .map(|pid| pid.to_string())
                 .collect();
             // Past stderr, a child should hold no pipe at all.
-            let open = std::process::Command::new("/usr/sbin/lsof")
-                .args(["-a", "-d", "3-999", "-p", &pids.join(",")])
-                .output()
+            // lsof's own pipes are made under the same lock, or a pool child
+            // forked meanwhile in another thread would inherit them.
+            let mut lsof = std::process::Command::new("/usr/sbin/lsof");
+            lsof.args(["-a", "-p", &pids.join(",")])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::piped());
+            let open = ocu_overlay::model::spawn(&mut lsof)
+                .and_then(std::process::Child::wait_with_output)
                 .unwrap();
             let open = String::from_utf8_lossy(&open.stdout);
-            let leaked: Vec<&str> = open.lines().filter(|l| l.contains("PIPE")).collect();
+            // A shell keeps a copy of its own stdout above fd 9 while it
+            // redirects, so a pipe counts as leaked only when it is one end
+            // of another child's stdin, stdout or stderr.
+            let pipes: Vec<Vec<&str>> = open
+                .lines()
+                .map(|l| l.split_whitespace().collect::<Vec<_>>())
+                .filter(|f| f.len() > 5 && f[4] == "PIPE")
+                .collect();
+            let fd = |f: &[&str]| {
+                f[3].trim_end_matches(char::is_alphabetic)
+                    .parse::<u32>()
+                    .ok()
+            };
+            let ends = |f: &[&str]| {
+                [
+                    f[5].to_string(),
+                    f.get(7)
+                        .map_or(String::new(), |p| p.trim_start_matches("->").to_string()),
+                ]
+            };
+            let anothers = |held: &[&str]| {
+                pipes.iter().any(|f| {
+                    f[1] != held[1]
+                        && fd(f).is_some_and(|n| n <= 2)
+                        && ends(f).iter().any(|e| ends(held).contains(e))
+                })
+            };
+            let leaked: Vec<String> = pipes
+                .iter()
+                .filter(|f| fd(f).is_some_and(|n| n > 2) && anothers(f))
+                .map(|f| f.join(" "))
+                .collect();
             assert!(leaked.is_empty(), "{leaked:#?}");
         }
     }
