@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Context as _, Result};
 use ocu_overlay::digest::{Context, Table};
-use ocu_overlay::grammar::{compile, Check, Compiled, Line, LineStream};
+use ocu_overlay::grammar::{compile, Check, Compiled, Line, LineStream, VERBS};
 use ocu_overlay::model::{self, Pool, TurnEvent, Usage};
 use ocu_overlay::policy::{self, Policy, Verdict};
 use ocu_overlay::risk;
@@ -55,6 +55,8 @@ const RESUMES: usize = 32;
 const RESULT_CHARS: usize = 500;
 /// About 300 tokens.
 const RECEIPT_CHARS: usize = 1_000;
+/// Characters of a model reply that reach the log.
+const REPLY_CHARS: usize = 2_000;
 /// How the engine's proxy reports that the engine died under a call, which the
 /// app does on Esc twice before its `kill` message arrives.
 const ENGINE_GONE: &str = "app quit or restarted";
@@ -411,7 +413,11 @@ struct Task {
     /// An action ran, and no `expect` has passed since.
     unchecked: bool,
     acted: bool,
+    /// Input posted and apps opened, to tell a reply that did something.
+    acts: usize,
     observed: bool,
+    /// A key or text was sent, so the cursor is where the task left it.
+    placed: bool,
     expected: bool,
     report: Vec<String>,
 }
@@ -765,6 +771,8 @@ pub struct Agent {
     pub confirm_wait: Duration,
     stamps: BTreeMap<&'static str, u64>,
     confirms: u64,
+    /// A window of this task held a secure field.
+    secure: bool,
 }
 
 impl Agent {
@@ -795,6 +803,7 @@ impl Agent {
             confirm_wait: CONFIRM_WAIT,
             stamps: BTreeMap::new(),
             confirms: 0,
+            secure: false,
         };
         Ok((agent, front))
     }
@@ -814,6 +823,7 @@ impl Agent {
     /// Runs one task; returns the owner's next one when words are waiting.
     fn job(&mut self, request: Request, answer: &Sender<Reply>) -> Option<Request> {
         self.stamps.clear();
+        self.secure = false;
         self.stamp("text_in");
         for session in self.sessions.values_mut() {
             session.told = false;
@@ -992,11 +1002,16 @@ impl Agent {
             None => format!("apps: {}", running_apps().join(", ")),
         };
         let mut feedback = String::new();
+        // A reply that looked and left out done has been asked about it.
+        let mut nudged = false;
         let (mut refused, mut repeats, mut steps_here) = (0, 0, 0);
         let mut last: Option<String> = None;
         let mut failure: Option<(Stop, String)> = None;
         loop {
             if task.turns >= MAX_TURNS || started.elapsed() > BUDGET {
+                if failure.is_none() && task.expected && !task.unchecked {
+                    return self.finish(task, None, started);
+                }
                 let why = format!("stuck: {} turns without finishing", task.turns);
                 let (stop, line) =
                     failure.unwrap_or_else(|| (Stop::Ended(why), "turn limit".into()));
@@ -1022,7 +1037,7 @@ impl Agent {
                     return self.stopped(task, stop, &format!("open \"{app}\""), started);
                 }
             }
-            let before = task.step;
+            let (before, acts, known) = (task.step, task.acts, task.history.len());
             let end = self.play(&mut source, &mut task, started);
             // The token counts follow the last line of a reply.
             let ended = matches!(end, End::Done(_) | End::Ask(_));
@@ -1030,7 +1045,42 @@ impl Agent {
             steps_here += task.step - before;
             self.log_turn(&task, Some(&source));
             let complete = source.complete;
+            // Done right after reading what the reply had just changed: the
+            // model has not seen what it read, so it is shown first.
+            let blind = !nudged
+                && task.unchecked
+                && task.history[known..]
+                    .last()
+                    .and_then(|h| h.split_once(' '))
+                    .is_some_and(|h| h.1.starts_with("read "));
+            // A sheet or alert that came up since the model last looked may
+            // be the app asking something: it is shown before the task ends.
+            let asked = matches!(end, End::Done(_) | End::Exhausted)
+                && task.acts > acts
+                && self.unseen_dialog(&task);
             match end {
+                End::Done(_) | End::Exhausted if asked => {
+                    failure = None;
+                    feedback = "A dialog opened that you have not seen. If the task is \
+                                complete, reply done; if not, write the next steps."
+                        .into();
+                }
+                End::Done(_) if blind => {
+                    nudged = true;
+                    failure = None;
+                    feedback = "You said done before seeing what you read. If the task is \
+                                complete, reply done; if not, write the next steps."
+                        .into();
+                }
+                // Nothing done and nothing answered: a task that wanted an
+                // action was only looked at.
+                End::Done(None) if !nudged && !task.acted && task.observed => {
+                    nudged = true;
+                    failure = None;
+                    feedback = "You only looked. If the task calls for an action, write it; \
+                                if not, reply done with the answer."
+                        .into();
+                }
                 End::Done(said) => return self.finish(task, said, started),
                 End::Ask(question) => return self.ask(task, question),
                 End::Planner(why) => {
@@ -1044,11 +1094,20 @@ impl Agent {
                     let only_looked = !task.acted && task.observed;
                     let only_spoke =
                         !task.acted && task.report.iter().any(|r| r.starts_with("say "));
-                    if checked || only_looked || only_spoke {
+                    // Without done the model may be waiting to see what a
+                    // step did or read; asked once, a reply that only looks
+                    // again has nothing left to do.
+                    let looked = checked || only_looked;
+                    if only_spoke || (looked && nudged && task.acts == acts) {
                         return self.finish(task, None, started);
                     }
                     let json = self.format == Format::BatchJson;
-                    if task.step == before {
+                    if looked {
+                        nudged = true;
+                        feedback = "No done yet. If the task is complete, reply done; \
+                                    if not, write the next steps."
+                            .into();
+                    } else if task.step == before {
                         refused += 1;
                         feedback = if json {
                             "Your reply had no steps. Reply with one JSON object of steps.".into()
@@ -1122,6 +1181,20 @@ impl Agent {
         }
     }
 
+    /// Whether the window now holds a dialog the model's screen did not.
+    fn unseen_dialog(&mut self, task: &Task) -> bool {
+        let Some(app) = task.app.clone() else {
+            return false;
+        };
+        let seen = self.seen(task);
+        let before = dialogs(&seen);
+        self.tree(&app, task).is_ok_and(|now| {
+            dialogs(&now)
+                .iter()
+                .any(|(says, _)| !before.iter().any(|(b, _)| b == says))
+        })
+    }
+
     fn reset(&mut self) {
         if let Some(planner) = self.planner.as_mut() {
             planner.reset();
@@ -1145,6 +1218,7 @@ impl Agent {
             "stages_ns": self.stamps,
         });
         if let Some(source) = turn {
+            entry["reply"] = json!(clip(&loggable(&source.text, self.secure), REPLY_CHARS));
             let u = source.usage.unwrap_or_default();
             entry["usage"] = json!({
                 "input": u.input,
@@ -1230,6 +1304,7 @@ impl Agent {
                 }
                 Compiled::Steps { steps, check } => {
                     let sent = Instant::now();
+                    let reported = task.report.len();
                     let outcome = self.line(task, &steps, check.as_ref(), &raw);
                     let ms = sent.elapsed().as_secs_f64() * 1000.0;
                     let n = task.step;
@@ -1239,7 +1314,14 @@ impl Agent {
                     match outcome {
                         Ok(skipped) => {
                             let word = if skipped { "skipped" } else { "ok" };
-                            task.history.push(format!("{n} {}: {word}", clip(&raw, 60)));
+                            // What `read` saw is the model's only view of it.
+                            let read = task.report[reported..]
+                                .first()
+                                .filter(|_| raw.trim_start_matches(['?', ' ']).starts_with("read"));
+                            task.history.push(match read {
+                                Some(read) => format!("{n} {}", read.replace('\n', "\\n")),
+                                None => format!("{n} {}: {word}", clip(&raw, 60)),
+                            });
                             task.posted.push(n);
                         }
                         Err(stop) => {
@@ -1306,6 +1388,7 @@ impl Agent {
                 };
                 if !self.sessions.contains_key(&app) {
                     task.acted = true;
+                    task.acts += 1;
                     task.unchecked = true;
                 }
                 self.open(&app, task, tool)?;
@@ -1325,6 +1408,18 @@ impl Agent {
                     }
                 }
                 Some(tool) => {
+                    // The model cannot see the cursor. A new line typed into
+                    // text nothing has moved in yet is meant for its end.
+                    let new_line = step["text"].as_str().is_some_and(|t| t.starts_with('\n'));
+                    if tool == "type_text" && new_line && !task.placed {
+                        let tree = self.tree(&app, task)?;
+                        let filled = El::focused(&tree)
+                            .is_some_and(|el| el.role == "TextArea" && !el.value.is_empty());
+                        if filled {
+                            let end = json!({ "tool": "press_key", "keys": "cmd+down" });
+                            self.act(task, &app, "press_key", &end, raw)?;
+                        }
+                    }
                     if !self.act(task, &app, tool, step, raw)? {
                         return Ok(true);
                     }
@@ -1544,6 +1639,16 @@ impl Agent {
             }
             std::thread::sleep(POLL_GAP);
         };
+        // A sheet takes the window over. Input aimed behind one the model has
+        // not seen would land in the document it covers.
+        if id
+            .as_ref()
+            .is_some_and(|id| covered(&self.seen(task), &tree, id))
+        {
+            let why = "refused: a sheet opened over that; use what is in it".to_string();
+            self.log_find(&step, Err(&why));
+            return Err(Stop::Failed(why));
+        }
         let target = id.as_ref().map(|id| El::of(&tree, id));
         if tool == "scroll" {
             let frame = target.as_ref().and_then(|t| t.frame).or_else(|| {
@@ -1576,6 +1681,8 @@ impl Agent {
         }
         self.stamp("first_action");
         task.acted = true;
+        task.acts += 1;
+        task.placed |= keyed;
         task.unchecked = true;
         let meta = json!({ "id": task.id, "step": task.step });
         let call = Step {
@@ -1703,7 +1810,9 @@ impl Agent {
                 clip(super::text_of(&result), 200)
             )));
         }
-        Ok(super::text_of(&result).to_string())
+        let tree = super::text_of(&result);
+        self.secure |= holds_secure(tree);
+        Ok(tree.to_string())
     }
 
     /// Opens a session on `app` and waits for its window in 50 ms slices.
@@ -1750,6 +1859,7 @@ impl Agent {
             let result = self.call("get_ui_tree", json!({ "session_id": id }), task)?;
             let tree = super::text_of(&result);
             if result["isError"] != true && tree.lines().any(|l| element(l).is_some()) {
+                self.secure |= holds_secure(tree);
                 let mut session = Session {
                     id,
                     table: Table::default(),
@@ -2159,6 +2269,76 @@ impl El {
             desc: &self.desc,
         }
     }
+}
+
+/// Each sheet or alert of a tree: what it says, and the ids inside it.
+fn dialogs(tree: &str) -> Vec<(String, Vec<&str>)> {
+    let indent = |l: &str| l.len() - l.trim_start_matches(' ').len();
+    let lines: Vec<&str> = tree.lines().collect();
+    let mut out = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let Some((id, el)) = element(line)
+            .map(|(id, body)| (id, El::parse(body)))
+            .filter(|(_, el)| ["Sheet", "Dialog", "Alert"].contains(&el.role.as_str()))
+        else {
+            continue;
+        };
+        let (mut says, mut ids) = (format!("{} {}", el.role, el.label()), vec![id]);
+        let inside = lines[i + 1..]
+            .iter()
+            .take_while(|l| element(l).is_none() || indent(l) > indent(line));
+        for (id, body) in inside.filter_map(|l| element(l)) {
+            let child = El::parse(body);
+            ids.push(id);
+            if child.role == "StaticText" {
+                says.push(' ');
+                says.push_str(&child.title);
+            }
+        }
+        out.push((says, ids));
+    }
+    out
+}
+
+/// Whether `tree` has a sheet that `seen` did not, and `id` is not in one.
+fn covered(seen: &str, tree: &str, id: &str) -> bool {
+    let now = dialogs(tree);
+    let sheets = || now.iter().filter(|(says, _)| says.starts_with("Sheet "));
+    let before = dialogs(seen);
+    sheets().any(|(says, _)| !before.iter().any(|(b, _)| b == says))
+        && !sheets().any(|(_, ids)| ids.contains(&id))
+}
+
+fn holds_secure(tree: &str) -> bool {
+    tree.lines()
+        .filter_map(element)
+        .any(|(_, body)| El::parse(body).secure())
+}
+
+/// A reply as the log keeps it. With a secure field in the window any text in
+/// it may be that field's value, so only verbs and ids are kept.
+fn loggable(reply: &str, secure: bool) -> String {
+    const TOOLS: [&str; 4] = ["set_value", "type_text", "press_key", "element_action"];
+    if !secure {
+        return reply.to_string();
+    }
+    let kept = |word: &&str| {
+        let id = word.strip_prefix('e');
+        VERBS.contains(word)
+            || TOOLS.contains(word)
+            || id.is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+    };
+    let lines: Vec<String> = reply
+        .lines()
+        .map(|line| {
+            let words = line.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+            words.filter(kept).collect::<Vec<_>>().join(" ")
+        })
+        .collect();
+    format!(
+        "secure field in the window, verbs and ids only:\n{}",
+        lines.join("\n")
+    )
 }
 
 fn text_of_find(step: &Value) -> String {
