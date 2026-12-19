@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Hands one desktop task to a fast model whose only tools are ocu-guard's.
+# usage: ocu [--model MODEL] [--policy FILE] "task"
+set -euo pipefail
+
+self=$0
+while [ -L "$self" ]; do
+    link=$(readlink "$self")
+    case "$link" in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
+done
+root=$(cd "$(dirname "$self")/../../.." && pwd)
+guard=${OCU_GUARD:-$root/dist/ocu-guard}
+server=${OCU_SERVER:-$root/dist/opencomputeruse}
+model=haiku
+policy=()
+while [ $# -gt 1 ]; do
+    case "$1" in
+        --model) model=$2; shift 2 ;;
+        --policy) policy=(--policy "$2"); shift 2 ;;
+        *) break ;;
+    esac
+done
+[ $# -eq 1 ] || { echo "usage: ocu [--model MODEL] [--policy FILE] \"task\"" >&2; exit 2; }
+
+config=$(jq -cn --arg g "$guard" --arg s "$server" \
+    '{mcpServers:{ocu:{command:$g,args:(["mcp"] + $ARGS.positional + ["--",$s,"mcp"])}}}' \
+    --args ${policy[@]+"${policy[@]}"})
+prompt='You operate the apps on this Mac with one tool, batch, and you are judged on speed: aim for ONE batch call, then answer. A batch is a list of steps run in order, for example {"steps":[{"tool":"start_session","app":"Calculator"},{"tool":"click","find":"7"},{"tool":"click","find":"Add"},{"tool":"click","find":"1"},{"tool":"click","find":"Equals"},{"tool":"get_ui_tree"}]}. find is the visible text or label of the element (7, Add, Save); if it is wrong the error lists the real candidates, so fix it and send one more batch. Put text into fields with set_value and a find. End the batch with get_ui_tree to read the result. No screenshots unless the task needs pixels. Answer in one short sentence.'
+singles=mcp__ocu__start_session,mcp__ocu__end_session,mcp__ocu__list_sessions,mcp__ocu__list_windows,mcp__ocu__screenshot,mcp__ocu__get_ui_tree,mcp__ocu__click,mcp__ocu__move_mouse,mcp__ocu__drag,mcp__ocu__scroll,mcp__ocu__type_text,mcp__ocu__press_key,mcp__ocu__set_value,mcp__ocu__element_action,mcp__ocu__choose_file,mcp__ocu__wait,mcp__ocu__permissions,mcp__ocu__phone_list,mcp__ocu__phone_apps,mcp__ocu__phone_start_session,mcp__ocu__ios_simulator_list,mcp__ocu__ios_simulator_apps,mcp__ocu__ios_simulator_start_session,mcp__ocu__android_emulator_list,mcp__ocu__android_emulator_apps,mcp__ocu__android_emulator_start_session
+
+out=$(claude -p "$1" --model "$model" --effort low \
+    --strict-mcp-config --mcp-config "$config" \
+    --setting-sources "" --disable-slash-commands --tools "" --no-session-persistence \
+    --allowedTools "mcp__ocu__batch" --disallowedTools "$singles" \
+    --system-prompt "$prompt" --output-format json)
+jq -r '.result' <<<"$out"
+jq -r '"ocu: \(.duration_ms / 1000)s, \(.num_turns) turns"' <<<"$out" >&2
+[ "$(jq -r '.is_error' <<<"$out")" = false ]
