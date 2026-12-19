@@ -84,6 +84,8 @@ const START_KEYS: &[&str] = &[
     "display",
     "display_width",
     "display_height",
+    // false returns at launch; the guard then polls for the window.
+    "wait",
 ];
 
 /// These choose what the started process runs and how.
@@ -272,6 +274,13 @@ impl Policy {
             return Err("app is not a string".into());
         };
         let full = normalize(app);
+        // Driving Tandem would let a task answer its own confirms.
+        let file = app.trim_end_matches('/').rsplit('/').next().unwrap_or(app);
+        let file = file.strip_suffix(".app").unwrap_or(file);
+        let tandem = |name: &str| name.eq_ignore_ascii_case("tandem");
+        if tandem(&normalize(file)) || file.rsplit('.').next().is_some_and(tandem) {
+            return Err(format!("app \"{app}\" is Tandem itself"));
+        }
         let terminals = TERMINALS.iter().filter(|_| self.bundle).copied();
         let mut denied = self.deny_apps.iter().map(String::as_str).chain(terminals);
         if let Some(entry) = denied.find(|e| full.contains(&normalize(e))) {

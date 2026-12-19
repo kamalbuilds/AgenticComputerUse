@@ -1823,3 +1823,143 @@ fn an_existing_log_becomes_private() {
     let mode = std::fs::metadata(&log).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
 }
+
+/// The calculator fixture with its readout showing `7`, like the button.
+fn calc7(case: &Case) -> String {
+    let tree = include_str!("fixtures/calc-tree.txt").replace("\u{200e}0.5", "\u{200e}7");
+    std::fs::write(case.0.join("calc7"), tree).unwrap();
+    case.path("calc7")
+}
+
+#[test]
+fn an_action_takes_the_button_and_a_read_the_readout() {
+    let case = Case::new("roles");
+    let tree = calc7(&case);
+    let out = case.mcp_with(
+        &["--tree", &tree],
+        &[batch(
+            1,
+            json!([{ "find": "7" }, { "tool": "click", "find": "7" }]),
+        )],
+    );
+    let replies = parse(&out.stdout);
+    assert!(!is_error(&replies, 1), "{replies:?}");
+    let text = text(&replies, 1);
+    assert!(text.contains("[e4] StaticText"), "{text}");
+    assert!(!text.contains("1 find ok Nms [e9]"), "{text}");
+    assert_eq!(case.clicked("record"), [json!("e9")]);
+}
+
+/// `ocu-guard mcp` as the app bundle runs it.
+fn bundled(case: &Case, extra: &[&str], lines: &[String]) -> Output {
+    let mut command = Command::new(GUARD);
+    command.env("OCU_BUNDLE", "1");
+    command.env("TANDEM_SUPPORT_DIR", case.path("as"));
+    command.args(["mcp", "--log", &case.path("log.jsonl")]);
+    command.args(extra);
+    feed(command, lines)
+}
+
+#[cfg(unix)]
+#[test]
+fn the_bundle_serves_one_tool() {
+    let case = Case::new("bundle");
+    let init =
+        json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {} }).to_string();
+    let out = bundled(
+        &case,
+        &[],
+        &[
+            init,
+            list(),
+            call(1, "click", json!({ "session_id": "s1" })),
+            call(2, "batch", json!({ "steps": [] })),
+        ],
+    );
+    assert!(out.status.success());
+    let replies = parse(&out.stdout);
+    assert_eq!(listed(&replies), ["tandem_do"]);
+    for id in [1, 2] {
+        assert!(is_error(&replies, id), "{replies:?}");
+        assert!(
+            text(&replies, id).starts_with("unknown tool"),
+            "{replies:?}"
+        );
+    }
+    assert!(!case.0.join("as").exists(), "no agent is needed to refuse");
+
+    let case = Case::new("bundle_dev");
+    let mut dev = vec!["--dev".to_string()];
+    dev.extend(case.fake("record", &[]));
+    let dev: Vec<&str> = dev.iter().map(String::as_str).collect();
+    let replies = parse(&bundled(&case, &dev, &[list()]).stdout);
+    assert_eq!(listed(&replies).len(), 27);
+    assert!(listed(&replies).contains(&"batch"));
+}
+
+/// An agent `do` started, told to quit when the test ends.
+#[cfg(unix)]
+struct Quit(PathBuf);
+
+#[cfg(unix)]
+impl Drop for Quit {
+    fn drop(&mut self) {
+        use std::io::Read as _;
+        if let Ok(mut stream) = std::os::unix::net::UnixStream::connect(&self.0) {
+            // Nothing is left to do when the agent is already leaving.
+            let _ = writeln!(stream, r#"{{"t":"quit"}}"#);
+            let _ = stream.read_to_end(&mut Vec::new());
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn do_starts_the_agent_and_a_command_on_path_is_no_app() {
+    let case = Case::new("do");
+    let dir = case.path("as");
+    let _quit = Quit(case.0.join("as/control.sock"));
+    let run = |args: &[&str], tail: &[String]| {
+        let mut command = Command::new(GUARD);
+        command.env("TANDEM_SUPPORT_DIR", &dir);
+        command.arg("do").args(args).args(tail);
+        command.output().unwrap()
+    };
+    let mut fake = case.fake("record", &[]);
+    fake.splice(0..0, ["--log".to_string(), case.path("log.jsonl")]);
+    let first = run(&["open \"ls\""], &fake);
+    let said = String::from_utf8_lossy(&first.stdout).into_owned();
+    assert_eq!(first.status.code(), Some(1), "{said}");
+    assert!(said.contains("no app named \"ls\""), "{said}");
+    // The second goes to the same agent.
+    let second = run(&["open \"python3\""], &[]);
+    assert!(String::from_utf8_lossy(&second.stdout).contains("no app named \"python3\""));
+    assert!(!case.0.join("record").exists(), "the engine was started");
+    let third = run(&["open \"ls\""], &fake);
+    assert_eq!(third.status.code(), Some(2), "its policy would be ignored");
+
+    use std::os::unix::fs::PermissionsExt as _;
+    let mode = |file: &str| {
+        std::fs::metadata(Path::new(&dir).join(file))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777
+    };
+    assert_eq!((mode(""), mode("control.sock")), (0o700, 0o600));
+}
+
+#[test]
+fn tandem_is_never_driven_and_a_launch_may_return_early() {
+    let out = starts(
+        "tandem",
+        Some(r#"{"deny_apps": []}"#),
+        &[
+            json!({ "app": "Tandem" }),
+            json!({ "app": "/Applications/Tandem.app" }),
+            json!({ "app": "dev.tandem.Tandem" }),
+            json!({ "app": "TextEdit", "wait": false }),
+        ],
+    );
+    assert_eq!(out, [true, true, true, false]);
+}

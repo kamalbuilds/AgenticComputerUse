@@ -235,7 +235,7 @@ fn guard_reads_the_bundle_flag() {
     let blocked = |bundle: &str| {
         let mut child = Command::new(env!("CARGO_BIN_EXE_ocu-guard"))
             .env("OCU_BUNDLE", bundle)
-            .args(["mcp", "--log"])
+            .args(["mcp", "--dev", "--log"])
             .arg(&log)
             .arg("--policy")
             .arg(&file)
