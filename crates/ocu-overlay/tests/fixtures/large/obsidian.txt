@@ -1,0 +1,264 @@
+[e0] Window "xxxxxxxxxx - xxxxxxx xxxxxxxxxx - xxxxx - xxxxxxxx 4.45.0" @(0,0 1434x801) actions=raise
+  [e1] Group "xxxxxxxxxx - xxxxxxx xxxxxxxxxx - xxxxx - xxxxxxxx 4.45.0" @(0,0 1434x801)
+    [e2] WebArea "xxxxxxxxxx - xxxxxxx xxxxxxxxxx - xxxxx - xxxxxxxx 4.45.0" @(0,0 1434x801) actions=showmenu
+      [e3] Group desc="Open quick switcher" @(7,48 30x26) actions=press,showmenu
+        [e4] Image @(13,52 18x18) actions=showmenu
+      [e5] Group desc="Open graph view" @(7,80 30x26) actions=press,showmenu
+        [e6] Image @(13,84 18x18) actions=showmenu
+      [e7] Group desc="Create new canvas" @(7,112 30x26) actions=press,showmenu
+        [e8] Image @(13,116 18x18) actions=showmenu
+      [e9] Group desc="Open today's daily note" @(7,144 30x26) actions=press,showmenu
+        [e10] Image @(13,148 18x18) actions=showmenu
+      [e11] Group desc="Insert template" @(7,176 30x26) actions=press,showmenu
+        [e12] Image @(13,180 18x18) actions=showmenu
+      [e13] Group desc="Open command palette" @(7,208 30x26) actions=press,showmenu
+        [e14] Image @(13,212 18x18) actions=showmenu
+      [e15] Group desc="Create new base" @(7,240 30x26) actions=press,showmenu
+        [e16] Image @(13,244 18x18) actions=showmenu
+      [e17] Splitter @(341,0 3x801) actions=press,showmenu
+      [e18] Image @(60,772 16x16) actions=showmenu
+      [e19] StaticText "xxxxx" @(84,772 32x16) actions=showmenu
+      [e20] Image @(282,771 18x18) actions=showmenu
+      [e21] Image @(312,771 18x18) actions=showmenu
+      [e22] Group desc="Files" @(88,7 34x25) actions=press,showmenu
+        [e23] Image @(96,11 18x18) actions=showmenu
+      [e24] Group desc="Search" @(125,7 34x25) actions=press,showmenu
+        [e25] Image @(133,11 18x18) actions=showmenu
+      [e26] Group desc="Bookmarks" @(162,7 34x25) actions=press,showmenu
+        [e27] Image @(170,11 18x18) actions=showmenu
+      [e28] Image @(312,11 18x18) actions=showmenu
+      [e29] Group desc="New note" @(115,48 30x26) actions=press,showmenu
+        [e30] Image @(121,52 18x18) actions=showmenu
+      [e31] Group desc="New folder" @(147,48 30x26) actions=press,showmenu
+        [e32] Image @(153,52 18x18) actions=showmenu
+      [e33] Group desc="Change sort order" @(179,48 30x26) actions=press,showmenu
+        [e34] Image @(185,52 18x18) actions=showmenu
+      [e35] Group desc="Auto-reveal current file" @(211,48 30x26) actions=press,showmenu
+        [e36] Image @(217,52 18x18) actions=showmenu
+      [e37] Group desc="Collapse all" @(243,48 30x26) actions=press,showmenu
+        [e38] Image @(249,52 18x18) actions=showmenu
+      [e39] StaticText "​" @(136,177 0x15) actions=showmenu
+      [e40] StaticText "​" @(123,181 0x15) actions=showmenu
+      [e41] Image @(63,94 10x10) actions=showmenu
+      [e42] StaticText "xxxxxx-xxxxxxxx" @(80,91 92x15) actions=showmenu
+      [e43] StaticText "​" @(136,230 0x16) actions=showmenu
+      [e44] StaticText "​" @(123,234 0x16) actions=showmenu
+      [e45] Image @(63,120 10x11) actions=showmenu
+      [e46] StaticText "xxxxxx" @(80,117 37x16) actions=showmenu
+      [e47] StaticText "​" @(136,284 0x16) actions=showmenu
+      [e48] StaticText "​" @(123,288 0x16) actions=showmenu
+      [e49] Image @(63,147 10x11) actions=showmenu
+      [e50] StaticText "xxxxxxxxx" @(80,144 66x16) actions=showmenu
+      [e51] StaticText "​" @(136,338 0x16) actions=showmenu
+      [e52] StaticText "​" @(123,342 0x16) actions=showmenu
+      [e53] Image @(63,174 10x11) actions=showmenu
+      [e54] StaticText "xxxxxxxx" @(80,171 56x16) actions=showmenu
+      [e55] StaticText "​" @(136,392 0x15) actions=showmenu
+      [e56] StaticText "​" @(123,396 0x15) actions=showmenu
+      [e57] Image @(63,201 10x11) actions=showmenu
+      [e58] StaticText "xxxxx-xxxxxxxxx" @(80,198 88x16) actions=showmenu
+      [e59] StaticText "​" @(136,446 0x15) actions=showmenu
+      [e60] StaticText "​" @(123,450 0x15) actions=showmenu
+      [e61] Image @(63,228 10x11) actions=showmenu
+      [e62] StaticText "xxxxxxxxx" @(80,225 58x16) actions=showmenu
+      [e63] StaticText "​" @(136,499 0x16) actions=showmenu
+      [e64] StaticText "​" @(123,503 0x16) actions=showmenu
+      [e65] Image @(63,255 10x10) actions=showmenu
+      [e66] StaticText "xxx-xxxx" @(80,252 54x15) actions=showmenu
+      [e67] StaticText "​" @(136,553 0x16) actions=showmenu
+      [e68] StaticText "​" @(123,557 0x16) actions=showmenu
+      [e69] Image @(63,282 10x10) actions=showmenu
+      [e70] StaticText "xxxxxxxx" @(80,279 56x15) actions=showmenu
+      [e71] StaticText "​" @(136,607 0x16) actions=showmenu
+      [e72] StaticText "​" @(123,611 0x16) actions=showmenu
+      [e73] Image @(63,309 10x10) actions=showmenu
+      [e74] StaticText "xxxxx" @(80,306 33x15) actions=showmenu
+      [e75] StaticText "​" @(136,661 0x15) actions=showmenu
+      [e76] StaticText "​" @(123,665 0x15) actions=showmenu
+      [e77] Image @(63,336 10x10) actions=showmenu
+      [e78] StaticText "xxxxxxxxxxxx" @(80,333 72x15) actions=showmenu
+      [e79] StaticText "​" @(136,715 0x15) actions=showmenu
+      [e80] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e81] Image @(63,363 10x10) actions=showmenu
+      [e82] StaticText "xxxxx" @(80,360 26x15) actions=showmenu
+      [e83] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e84] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e85] Image @(63,389 10x11) actions=showmenu
+      [e86] StaticText "xxxxxxx" @(80,386 46x16) actions=showmenu
+      [e87] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e88] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e89] Image @(63,416 10x11) actions=showmenu
+      [e90] StaticText "xxxxxxxxxxxxx" @(80,413 81x16) actions=showmenu
+      [e91] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e92] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e93] Image @(63,443 10x11) actions=showmenu
+      [e94] StaticText "xxxxxx" @(80,440 42x16) actions=showmenu
+      [e95] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e96] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e97] Image @(63,470 10x11) actions=showmenu
+      [e98] StaticText "xxxxxxxx" @(80,467 50x16) actions=showmenu
+      [e99] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e100] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e101] Image @(63,497 10x11) actions=showmenu
+      [e102] StaticText "xxxxxxx" @(80,494 51x16) actions=showmenu
+      [e103] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e104] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e105] Image @(63,524 10x10) actions=showmenu
+      [e106] StaticText "xxxxxxx" @(80,521 44x15) actions=showmenu
+      [e107] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e108] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e109] Image @(63,551 10x10) actions=showmenu
+      [e110] StaticText "xxxxxxxx" @(80,548 53x15) actions=showmenu
+      [e111] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e112] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e113] Image @(63,578 10x10) actions=showmenu
+      [e114] StaticText "xxxxxx" @(80,575 30x15) actions=showmenu
+      [e115] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e116] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e117] Image @(63,605 10x10) actions=showmenu
+      [e118] StaticText "xxxxx" @(80,602 34x15) actions=showmenu
+      [e119] StaticText "​" @(153,758 0x0) actions=showmenu
+      [e120] StaticText "​" @(157,758 0x0) actions=showmenu
+      [e121] Image @(80,632 10x10) actions=showmenu
+      [e122] StaticText "xxxxxxxxxx" @(97,629 65x15) actions=showmenu
+      [e123] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e124] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e125] Image @(63,659 10x10) actions=showmenu
+      [e126] StaticText "xxxxx" @(80,656 30x15) actions=showmenu
+      [e127] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e128] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e129] Image @(63,685 10x11) actions=showmenu
+      [e130] StaticText "xxxxxx" @(80,682 40x16) actions=showmenu
+      [e131] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e132] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e133] Image @(63,712 10x11) actions=showmenu
+      [e134] StaticText "xxxx" @(80,709 24x16) actions=showmenu
+      [e135] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e136] StaticText "​" @(123,758 0x0) actions=showmenu
+      [e137] Image @(63,739 10x11) actions=showmenu
+      [e138] StaticText "xxxxxxxxx" @(80,736 60x16) actions=showmenu
+      [e139] StaticText "​" @(153,758 0x0) actions=showmenu
+      [e140] StaticText "​" @(157,758 0x0) actions=showmenu
+      [e141] Image @(80,758 10x0) actions=showmenu
+      [e142] StaticText "xxxxx-xx-xxxxxx-xxx" @(97,758 121x0) actions=showmenu
+      [e143] StaticText "​" @(153,758 0x0) actions=showmenu
+      [e144] StaticText "​" @(157,758 0x0) actions=showmenu
+      [e145] Image @(80,758 10x0) actions=showmenu
+      [e146] StaticText "xxxxxxxxxx-xxxxx" @(97,758 99x0) actions=showmenu
+      [e147] StaticText "​" @(153,758 0x0) actions=showmenu
+      [e148] StaticText "​" @(157,758 0x0) actions=showmenu
+      [e149] Image @(80,758 10x0) actions=showmenu
+      [e150] StaticText "xxxxxxxx-5359" @(97,758 82x0) actions=showmenu
+      [e151] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e152] StaticText "_xxxxxx" @(80,758 59x0) actions=showmenu
+      [e153] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e154] StaticText "xxxxxx_xxxxxx" @(80,758 105x0) actions=showmenu
+      [e155] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e156] StaticText "xxxxxxxxx" @(80,758 75x0) actions=showmenu
+      [e157] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e158] StaticText "xxxxx" @(80,758 33x0) actions=showmenu
+      [e159] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e160] StaticText "xxx" @(80,758 19x0) actions=showmenu
+      [e161] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e162] StaticText "xxxx" @(80,758 35x0) actions=showmenu
+      [e163] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e164] StaticText "xxxxx-xxxxxxx" @(80,758 81x0) actions=showmenu
+      [e165] StaticText "​" @(136,758 0x0) actions=showmenu
+      [e166] StaticText "xxxx" @(80,758 34x0) actions=showmenu
+      [e167] Group desc="xxxxxxxxxx - xxxxxxx xxxxxxxxxx" @(362,7 200x33) actions=press,showmenu
+        [e168] StaticText "xxxxxxxxxx - xxxxxxx xxxxxxxxxx" @(371,14 161x16) actions=showmenu
+        [e169] Group desc="Close" @(536,12 20x21) actions=press,showmenu
+          [e170] Image @(538,14 16x17) actions=showmenu
+      [e171] Group desc="New tab" @(568,8 26x26) actions=press,showmenu
+        [e172] Image @(572,12 18x18) actions=showmenu
+      [e173] Image @(1370,12 18x18) actions=showmenu
+      [e174] Image @(1402,11 18x18) actions=showmenu
+      [e175] Button desc="Navigate back" @(356,47 28x24) actions=press,showmenu disabled
+        [e176] Image @(362,51 16x16) actions=showmenu
+      [e177] Button desc="Navigate forward" @(384,47 28x24) actions=press,showmenu disabled
+        [e178] Image @(390,51 16x16) actions=showmenu
+      [e179] Group desc="xxxxx" @(727,48 42x21) actions=press,showmenu
+        [e180] StaticText "xxxxx" @(731,51 34x15) actions=showmenu
+      [e181] StaticText "/" @(770,51 4x15) actions=showmenu
+      [e182] Group desc="xxxxxxxxxx" @(775,48 73x21) actions=press,showmenu
+        [e183] StaticText "xxxxxxxxxx" @(779,51 65x15) actions=showmenu
+      [e184] StaticText "/" @(848,51 5x15) actions=showmenu
+      [e185] TextArea value="xxxxxxxxxx - xxxxxxx xxxxxxxxxx" @(857,50 194x17) actions=press,showmenu
+        [e186] StaticText "xxxxxxxxxx - xxxxxxx xxxxxxxxxx" @(857,51 194x15) actions=showmenu
+      [e187] Button desc="Current view: editing Click to read ⌘+Click to open to the right" @(1366,47 28x24) actions=press,showmenu
+        [e188] Image @(1372,51 16x16) actions=showmenu
+      [e189] Button desc="More options" @(1394,47 28x24) actions=press,showmenu
+        [e190] Image @(1400,51 16x16) actions=showmenu
+      [e191] TextArea value="xxxxxxxxxx - xxxxxxx xxxxxxxxxx" @(539,110 700x32) actions=press,showmenu
+        [e192] StaticText "xxxxxxxxxx - xxxxxxx xxxxxxxxxx" @(539,110 372x31) actions=showmenu
+      [e193] StaticText "​" @(1032,332 0x20) actions=showmenu
+      [e194] Image @(519,171 10x10) actions=showmenu
+      [e195] StaticText "Properties" @(539,166 77x20) actions=showmenu
+      [e196] StaticText "​" @(535,226 1x1) actions=showmenu
+      [e197] Image @(539,202 18x19) actions=showmenu
+      [e198] TextField value="tags" desc="tags" @(557,197 122x29) actions=press,showmenu
+      [e199] StaticText "xxxxx" @(696,205 37x14) actions=showmenu
+      [e200] Image @(734,205 15x14) actions=showmenu
+      [e201] StaticText "xxxxxxxxxx" @(769,205 67x14) actions=showmenu
+      [e202] Image @(837,205 15x14) actions=showmenu
+      [e203] StaticText "xxxxxxxxxx" @(873,205 67x14) actions=showmenu
+      [e204] Image @(942,205 14x14) actions=showmenu
+      [e205] StaticText "xxxxxx-xxxxxxxxxx" @(977,205 115x14) actions=showmenu
+      [e206] Image @(1094,205 14x14) actions=showmenu
+      [e207] TextArea @(1120,201 9x22) actions=press,showmenu
+      [e208] Image @(541,239 18x18) actions=showmenu
+      [e209] StaticText "Add property" @(563,239 85x17) actions=showmenu
+      [e210] TextArea value="\x​\x​\x\xxxxxxxxxxx - xxxxxxx xxxxxxxxxx\x​\x> xxxxxx xxxxx xxxx xxx xxxxxx xxxxxxxxxx xxxxxxxxx xxxxxx: x xxxx xxxx ? …" @(539,303 700x498) actions=press,showmenu focused
+        [e211] Group "\x" @(1078,608 0x19) actions=showmenu
+        [e212] StaticText "​" @(1078,685 0x31) actions=showmenu
+        [e213] StaticText "​" @(1048,685 0x31) actions=showmenu
+        [e214] Image @(524,353 10x11) actions=showmenu
+        [e215] StaticText "xxxxxxxxxx - xxxxxxx xxxxxxxxxx" @(539,343 372x31) actions=showmenu
+        [e216] Group "\x" @(1078,750 0x20) actions=showmenu
+        [e217] StaticText "​" @(1067,801 0x0) actions=showmenu
+        [e218] StaticText ">" @(539,400 10x20) actions=showmenu
+        [e219] StaticText " " @(549,400 4x20) actions=showmenu
+        [e220] StaticText "xxxxxx xxxxx xxxx xxx " @(553,400 165x20) actions=showmenu
+        [e221] StaticText "xxxxxx xxxxxxxxxx" @(718,400 139x20) actions=showmenu
+        [e222] StaticText " xxxxxxxxx xxxxxx: x xxxx xxxx " @(856,400 219x20) actions=showmenu
+        [e223] StaticText "?" @(1079,403 9x17) actions=showmenu
+        [e224] StaticText " xxxxxxxxx xxxxxxxx (xxxxx) xxxx xxxxxx (xxxxx). xxx xxxxx xxxx xxxxxxx xxxxx. x…" @(552,400 687x68) actions=showmenu
+        [e225] StaticText "#xxxxxxxxxx" @(784,451 93x17) actions=showmenu
+        [e226] StaticText " xxx xxxxx xxxxxxxxx xxx xxxxx xxxx xx x xxxx." @(881,448 321x20) actions=showmenu
+        [e227] Group "\x" @(1078,801 0x0) actions=showmenu
+        [e228] StaticText "#" @(548,498 9x17) actions=showmenu
+        [e229] StaticText "xxxxxxxxxx/xxxxxxxxxx" @(557,498 138x17) actions=showmenu
+        [e230] Group "\x" @(1078,801 0x0) actions=showmenu
+        [e231] StaticText "​" @(1078,801 0x0) actions=showmenu
+        [e232] StaticText "​" @(1048,801 0x0) actions=showmenu
+        [e233] Image @(524,567 10x10) actions=showmenu
+        [e234] StaticText "xxxxxxxxxxx" @(539,558 115x28) actions=showmenu
+        [e235] Group "\x" @(1078,801 0x0) actions=showmenu
+        [e236] StaticText "xxx xx xxx \"xxxxxx xx xxxxxxxxxx\" xxx xxxx xx xxx xxxxxx xxxxx?" @(539,612 465x20) actions=showmenu
+        [e237] StaticText "?" @(539,636 8x20) actions=showmenu
+        [e238] StaticText "xxxxxxxxxx (49xx xxxxxxx) — \"xxx xxxx xxxxx xxx xxxxxx\"." @(539,660 420x20) actions=showmenu
+        [e239] Group "\x" @(1078,801 0x0) actions=showmenu
+        [e240] StaticText "xxx xx xxx \"xxxxxx xx xxxxxx xxxxxxxxxx\"?" @(539,708 305x20) actions=showmenu
+        [e241] StaticText "?" @(539,732 8x20) actions=showmenu
+        [e242] StaticText "xxxxxxx xxxxxx (xxxxx " @(539,756 158x20) actions=showmenu
+        [e243] StaticText "xxxxxx xxx xxxxxxx" @(696,756 133x20) actions=showmenu
+        [e244] StaticText ", 4147)." @(828,756 54x20) actions=showmenu
+        [e245] Group "\x" @(1078,801 0x0) actions=showmenu
+        [e246] StaticText "xxxxxx xxxxxx." @(539,801 105x0) actions=showmenu
+        [e247] StaticText "?" @(539,801 8x0) actions=showmenu
+        [e248] StaticText "x xxxxx, xxxxxx xx xxxxxxx xxxxxxxxx xxxxx, xx xxxxxxxxxx xxxx xx xxxxxxx xx xxx…" @(539,801 681x0) actions=showmenu
+      [e249] StaticText "1 backlink" @(1040,781 59x14) actions=showmenu
+      [e250] StaticText "1 property" @(1110,781 60x14) actions=showmenu
+      [e251] Group desc="Live Preview" @(1178,779 24x18) actions=press,showmenu
+        [e252] Image @(1182,780 16x16) actions=showmenu
+      [e253] StaticText "4,988 xxxxx" @(1210,781 71x14) actions=showmenu
+      [e254] StaticText "44,293 xxxxxxxxxx" @(1289,781 105x14) actions=showmenu
+      [e255] Group desc="Uninitialized" @(1402,779 24x18) actions=press,showmenu
+        [e256] Image @(1406,780 16x16) actions=showmenu
+      [e257] StaticText "Indexing vault..." @(1137,42 96x16) actions=showmenu
+      [e258] Group "\x" @(1434,42 0x16) actions=showmenu
+      [e259] StaticText "Some functionality may not be available until this is complete." @(1137,62 259x29) actions=showmenu
+      [e260] ProgressIndicator value="0145" @(1137,99 274x6) actions=showmenu
+  [e261] Button "CloseButton" @(13,11 16x16) actions=press
+  [e262] Button "FullScreenButton" @(59,11 16x16) actions=press,zoomwindow,showmenu
+  [e263] Button "MinimizeButton" @(36,11 16x16) actions=press

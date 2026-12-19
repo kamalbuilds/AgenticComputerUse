@@ -1,0 +1,162 @@
+[e0] Window "OpenComputerUse" @(0,0 1280x800) actions=raise
+  [e1] Group "OpenComputerUse" @(0,0 1280x800)
+    [e2] WebArea "OpenComputerUse" @(0,0 1280x800) actions=showmenu
+      [e3] Toolbar desc="Left title actions" @(82,6 22x22) actions=showmenu
+        [e4] Button desc="Toggle Primary Side Bar (⌘B)" @(82,6 22x22) actions=press,showmenu
+          [e5] StaticText "" @(85,9 16x16) actions=showmenu
+          [e6] StaticText "" @(85,9 16x16) actions=showmenu
+      [e7] Toolbar desc="Navigation actions" @(112,17 0x17) actions=showmenu
+      [e8] Toolbar @(366,5 549x24) actions=showmenu
+        [e9] Button desc="Go Back (⌃-)" @(366,6 22x22) actions=press,showmenu disabled
+          [e10] StaticText "" @(369,9 16x16) actions=showmenu
+        [e11] Button desc="Go Forward (⌃⇧-)" @(390,6 22x22) actions=press,showmenu disabled
+          [e12] StaticText "" @(393,9 16x16) actions=showmenu
+        [e13] Toolbar @(599,6 131x22) actions=showmenu
+          [e14] Button "OpenComputerUse" @(599,6 131x22) actions=press,showmenu
+      [e15] Toolbar desc="Title actions" @(1074,6 198x23) actions=showmenu
+        [e16] CheckBox value="0" desc="Toggle Panel (⌘J)" @(1074,6 23x22) actions=press,showmenu
+          [e17] StaticText "" @(1077,9 17x16) actions=showmenu
+          [e18] StaticText "" @(1077,9 17x16) actions=showmenu
+        [e19] Button desc="Toggle Agents (⌥⌘J)" @(1098,6 23x22) actions=press,showmenu
+        [e20] Button desc="Open Grok Build Settings" @(1122,6 23x22) actions=press,showmenu
+          [e21] StaticText "" @(1125,9 17x16) actions=showmenu
+        [e22] Button "Agents Window " @(1152,6 120x23) actions=press,showmenu
+          [e23] StaticText "Agents Window" @(1161,10 88x15) actions=showmenu
+          [e24] StaticText "" @(1253,10 14x15) actions=showmenu
+      [e25] StaticText "" @(45,45 16x16) actions=showmenu
+      [e26] StaticText "" @(77,45 16x16) actions=showmenu
+      [e27] StaticText "" @(141,45 16x16) actions=showmenu
+      [e28] StaticText "" @(173,45 16x16) actions=showmenu
+      [e29] StaticText "" @(205,45 16x16) actions=showmenu
+      [e30] Button desc="Open Editors Section" @(0,70 268x22) actions=press,showmenu
+        [e31] StaticText "" @(2,73 16x16) actions=showmenu
+        [e32] Heading "OPEN EDITORS" value="3" @(20,70 85x22) actions=press,showmenu
+          [e33] StaticText "OPEN EDITORS" @(20,75 85x13) actions=showmenu
+      [e34] List desc="Open Editors" @(0,92 268x66) actions=press,showmenu
+        [e35] Group desc="Editor Group 1" @(0,92 268x22) actions=showmenu
+        [e36] Group desc="Chat Editors: Editor Group 1" @(0,114 268x22) actions=showmenu
+        [e37] Group desc="New Agent, undefined" @(0,136 268x22) actions=showmenu
+      [e38] Button desc="Explorer Section: OpenComputerUse" @(0,158 268x22) actions=press,showmenu
+        [e39] StaticText "" @(2,161 16x16) actions=showmenu
+        [e40] Heading value="3" desc="Explorer Section: OpenComputerUse" @(20,158 120x22) actions=press,showmenu
+          [e41] StaticText "OPENCOMPUTERUSE" @(20,163 120x13) actions=showmenu
+      [e42] Outline desc="Files Explorer" @(0,180 268x532) actions=press,showmenu
+        [e43] Row desc=".github" @(0,180 268x22) actions=showmenu
+        [e44] Row desc=".progress" @(0,202 268x22) actions=showmenu
+        [e45] Row desc="android" @(0,224 268x22) actions=showmenu
+        [e46] Row desc="assets" @(0,246 268x22) actions=showmenu
+        [e47] Row desc="Casks" @(0,268 268x22) actions=showmenu
+        [e48] Row desc="crates" @(0,290 268x22) actions=showmenu
+        [e49] Row desc="dist" @(0,312 268x22) actions=showmenu
+        [e50] Row desc="packaging" @(0,334 268x22) actions=showmenu
+        [e51] Row desc="scripts" @(0,356 268x22) actions=showmenu
+        [e52] Row desc="src" @(0,378 268x22) actions=showmenu
+        [e53] Row desc="tandem" @(0,400 268x22) actions=showmenu
+        [e54] Row desc="target" @(0,422 268x22) actions=showmenu
+        [e55] Row desc="tests" @(0,444 268x22) actions=showmenu
+        [e56] Row desc="third_party" @(0,466 268x22) actions=showmenu
+        [e57] Row desc=".dockerignore" @(0,488 268x22) actions=showmenu
+        [e58] Row desc=".gitattributes" @(0,510 268x22) actions=showmenu
+        [e59] Row desc=".gitignore" @(0,532 268x22) actions=showmenu
+        [e60] Row desc="AGENTS.md" @(0,554 268x22) actions=showmenu
+        [e61] Row desc="AUDIT-2026-12-17.md" @(0,576 268x22) actions=showmenu
+        [e62] Row desc="Cargo.lock" @(0,598 268x22) actions=showmenu
+        [e63] Row desc="Cargo.toml" @(0,620 268x22) actions=showmenu
+        [e64] Row desc="LICENSE" @(0,642 268x22) actions=showmenu
+        [e65] Row desc="OVERLAY-BRIEF.md" @(0,664 268x22) actions=showmenu
+        [e66] Row desc="README.md" @(0,686 268x22) actions=showmenu
+      [e67] Button desc="Outline Section" @(0,712 268x22) actions=press,showmenu
+        [e68] StaticText "" @(2,715 16x16) actions=showmenu
+        [e69] Heading "OUTLINE" value="3" @(20,712 51x22) actions=press,showmenu
+          [e70] StaticText "OUTLINE" @(20,717 51x13) actions=showmenu
+      [e71] Button desc="Timeline Section" @(0,734 268x22) actions=press,showmenu
+        [e72] StaticText "" @(2,737 16x16) actions=showmenu
+        [e73] Heading "TIMELINE" value="3" @(20,734 54x22) actions=press,showmenu
+          [e74] StaticText "TIMELINE" @(20,739 54x13) actions=showmenu
+      [e75] Button desc="Rust Dependencies Section" @(0,756 268x22) actions=press,showmenu
+        [e76] StaticText "" @(2,759 16x16) actions=showmenu
+        [e77] Heading "RUST DEPENDENCIES" value="3" @(20,756 122x22) actions=press,showmenu
+          [e78] StaticText "RUST DEPENDENCIES" @(20,761 122x13) actions=showmenu
+      [e79] Group desc="Editor Group 1 (empty)" @(268,35 571x743) actions=showmenu
+      [e80] Group desc="remote" @(0,778 34x22) actions=press,showmenu
+        [e81] Button desc="remote" @(0,778 34x22) actions=press,showmenu
+      [e82] Group desc="OpenComputerUse (Git) - main*, Checkout Branch/Tag..." @(34,778 60x22) actions=press,showmenu
+        [e83] Button desc="OpenComputerUse (Git) - main*, Checkout Branch/Tag..." @(37,778 57x22) actions=press,showmenu
+          [e84] StaticText "" @(40,782 14x14) actions=showmenu
+          [e85] StaticText " main*" @(54,782 37x14) actions=showmenu
+      [e86] Group desc="OpenComputerUse (Git) - Push 5 commits to origin/main" @(93,778 64x22) actions=press,showmenu
+        [e87] Button desc="OpenComputerUse (Git) - Push 5 commits to origin/main" @(93,778 61x22) actions=press,showmenu
+          [e88] StaticText "" @(96,782 15x14) actions=showmenu
+          [e89] StaticText " 0↓ 5↑" @(110,782 41x14) actions=showmenu
+      [e90] Group desc="Workspace: OpenComputerUse" @(157,778 125x22) actions=press,showmenu
+        [e91] Button desc="Workspace: OpenComputerUse" @(160,778 119x22) actions=press,showmenu
+      [e92] Group desc="No Problems" @(281,778 70x22) actions=press,showmenu
+        [e93] Button desc="No Problems" @(284,778 64x22) actions=press,showmenu
+          [e94] StaticText "" @(289,782 15x14) actions=showmenu
+          [e95] StaticText " 0 " @(303,782 15x14) actions=showmenu
+          [e96] StaticText "" @(318,782 14x14) actions=showmenu
+          [e97] StaticText " 0" @(332,782 11x14) actions=showmenu
+      [e98] Group desc="Building compile-time-deps" @(351,778 190x22) actions=press,showmenu
+        [e99] Button desc="Building compile-time-deps" @(354,778 184x22) actions=press,showmenu
+          [e100] StaticText "" @(358,781 16x16) actions=showmenu
+          [e101] StaticText " Building compile-time-deps" @(373,782 160x14) actions=showmenu
+      [e102] Group desc="Notifications" @(1243,778 37x22) actions=press,showmenu
+        [e103] Button desc="Notifications" @(1246,778 24x22) actions=press,showmenu
+      [e104] Group desc="debug-pause Ninja, <table width=\"100%\"><tr><td width=\"50%\"><h4>Console Ninja…" @(1181,778 62x22) actions=press,showmenu
+        [e105] Button desc="debug-pause Ninja, <table width=\"100%\"><tr><td width=\"50%\"><h4>Console Ninja…" @(1184,778 56x22) actions=press,showmenu
+          [e106] StaticText "" @(1189,782 15x14) actions=showmenu
+          [e107] StaticText " Ninja" @(1203,782 32x14) actions=showmenu
+      [e108] Group desc="No commit has been scored yet" @(1044,778 138x22) actions=press,showmenu
+        [e109] Button desc="No commit has been scored yet" @(1047,778 132x22) actions=press,showmenu
+          [e110] StaticText "" @(1052,782 15x14) actions=showmenu
+          [e111] StaticText " No commit scored" @(1066,782 108x14) actions=showmenu
+      [e112] Group desc="Agent AI Stats: 0 accepted out of 0 suggested, 0 percent acceptance rate" @(888,778 157x22) actions=press,showmenu
+        [e113] Button desc="Agent AI Stats: 0 accepted out of 0 suggested, 0 percent acceptance rate" @(891,778 151x22) actions=press,showmenu
+          [e114] StaticText "" @(896,782 15x14) actions=showmenu
+          [e115] StaticText " Agent Stats: 0/0 (0%)" @(910,782 127x14) actions=showmenu
+      [e116] Group desc="Tab AI Stats: 0 accepted out of 0 suggested, 0 percent acceptance rate" @(745,778 144x22) actions=press,showmenu
+        [e117] Button desc="Tab AI Stats: 0 accepted out of 0 suggested, 0 percent acceptance rate" @(748,778 138x22) actions=press,showmenu
+          [e118] StaticText "" @(753,782 15x14) actions=showmenu
+          [e119] StaticText " Tab Stats: 0/0 (0%)" @(767,782 114x14) actions=showmenu
+      [e120] Group desc="Grok Build Tab" @(647,778 99x22) actions=press,showmenu
+        [e121] Button desc="Grok Build Tab" @(650,778 93x22) actions=press,showmenu
+      [e122] StaticText "Info: Log in to CodeRabbit to get started!" @(0,800 1x0) actions=showmenu
+      [e123] Group "Disable globally Disable globally Model auto (default) ▼ Snooze " @(609,683 176x92) actions=press,showmenu
+        [e124] StaticText "Disable globally" @(622,693 90x14) actions=showmenu
+        [e125] CheckBox value="0" desc="Disable globally" @(751,690 21x20) actions=press,showmenu
+        [e126] StaticText "Model" @(622,723 36x14) actions=showmenu
+        [e127] PopUpButton value="auto (default)" @(676,723 78x14) actions=press,showmenu
+          [e128] MenuItem value="auto (default)" @(676,723 78x5) actions=press,showmenu,cancel
+        [e129] StaticText "▼" @(757,723 10x14) actions=showmenu
+        [e130] Link desc="Snooze" @(622,749 43x19) actions=press,showmenu
+          [e131] StaticText "Snooze" @(622,752 43x14) actions=showmenu
+        [e132] StaticText "" @(668,753 13x13) actions=showmenu
+      [e133] List desc="Unable to resolve your shell environment in a reasonable time. Please review you…" @(9,473 340x96) actions=press,showmenu
+        [e134] Group desc="Unable to resolve your shell environment in a reasonable time. Please review you…" @(9,473 340x96) actions=showmenu
+          [e135] Button "Learn More" @(132,540 78x20) actions=press,showmenu
+          [e136] Button "Configure" @(213,540 69x20) actions=press,showmenu
+          [e137] Button "Restart" @(286,540 54x20) actions=press,showmenu
+          [e138] StaticText "" @(21,484 12x12) actions=showmenu
+          [e139] StaticText "Unable to resolve your shell environment in a reasonable time. Please review you…" @(40,483 254x46) actions=showmenu
+          [e140] Toolbar desc="Notification Actions" @(318,481 22x18) actions=showmenu
+            [e141] Button desc="Clear Notification (⌘⌫)" @(322,481 18x18) actions=press,showmenu
+              [e142] StaticText "" @(325,484 12x12) actions=showmenu
+      [e143] List desc="The 'cursor' shell command now has a new name: 'grok-build'. Install it? 'cursor…" @(9,581 340x96) actions=press,showmenu
+        [e144] Group desc="The 'cursor' shell command now has a new name: 'grok-build'. Install it? 'cursor…" @(9,581 340x96) actions=showmenu
+          [e145] Button "Install 'grok-build'" @(223,648 117x20) actions=press,showmenu
+          [e146] StaticText "" @(21,592 12x12) actions=showmenu
+          [e147] StaticText "The 'cursor' shell command now has a new name: 'grok-build'. Install it? 'cursor…" @(40,591 244x46) actions=showmenu
+          [e148] Toolbar desc="Notification Actions" @(318,589 22x18) actions=showmenu
+            [e149] Button desc="Clear Notification (⌘⌫)" @(322,589 18x18) actions=press,showmenu
+              [e150] StaticText "" @(325,592 12x12) actions=showmenu
+      [e151] List desc="Cursor is now Grok Build. All your existing sessions, agents, and models are sti…" @(9,689 340x80) actions=press,showmenu
+        [e152] Group desc="Cursor is now Grok Build. All your existing sessions, agents, and models are sti…" @(9,689 340x80) actions=showmenu
+          [e153] Button "See our latest updates" @(198,740 142x20) actions=press,showmenu
+          [e154] StaticText "" @(21,700 12x12) actions=showmenu
+          [e155] StaticText "Cursor is now Grok Build. All your existing sessions, agents, and models are sti…" @(40,699 243x30) actions=showmenu
+          [e156] Toolbar desc="Notification Actions" @(318,697 22x18) actions=showmenu
+            [e157] Button desc="Clear Notification (⌘⌫)" @(322,697 18x18) actions=press,showmenu
+              [e158] StaticText "" @(325,700 12x12) actions=showmenu
+  [e159] Button "CloseButton" @(10,9 16x16) actions=press
+  [e160] Button "FullScreenButton" @(56,9 16x16) actions=press,zoomwindow,showmenu
+  [e161] Button "MinimizeButton" @(33,9 16x16) actions=press

@@ -1,0 +1,60 @@
+[e0] Window "Open" @(0,0 880x448) actions=raise
+  [e1] ScrollArea @(8,8 147x432) actions=scrollleftbypage,scrollrightbypage,scrollupbypage,scrolldownbypage
+    [e2] Outline desc="sidebar" @(7,7 149x886)
+      [e3] Row @(8,18 147x32)
+        [e4] Cell @(18,18 127x32) actions=open focused
+          [e5] StaticText "TextEdit" @(53,25 85x18)
+          [e6] Image desc="move" @(24,29 25x11)
+      [e7] Row @(8,50 147x32)
+        [e8] Cell @(18,50 127x32) actions=open focused
+          [e9] StaticText "Recents" @(53,57 85x18)
+          [e10] Image desc="clock" @(26,61 22x11)
+      [e11] Row @(8,82 147x32)
+        [e12] Cell @(18,82 127x32) actions=open focused
+          [e13] StaticText "Shared" @(53,89 85x18)
+          [e14] Image desc="Shared Folder" @(23,93 25x11)
+      [e15] Row @(8,127 147x19)
+        [e16] Cell @(18,127 127x19) focused
+          [e17] StaticText "Favorites" @(23,126 129x21)
+      [e18] Row @(8,146 147x32)
+        [e19] Cell @(18,146 127x32) actions=open focused
+          [e20] StaticText "Desktop" @(53,153 85x18)
+          [e21] Image @(24,157 26x11)
+      [e22] Row @(8,178 147x32)
+        [e23] Cell @(18,178 127x32) actions=open focused
+          [e24] StaticText "Downloads" @(53,185 85x18)
+          [e25] Image desc="Arrow Down Circle" @(26,189 22x11)
+      [e26] Row @(8,210 147x32)
+        [e27] Cell @(18,210 127x32) actions=open focused
+          [e28] StaticText "Movies" @(53,217 85x18)
+          [e29] Image desc="movie" @(24,221 26x11)
+      [e30] Row @(8,242 147x32)
+        [e31] Cell @(18,242 127x32) actions=open focused
+          [e32] StaticText "Documents" @(53,249 85x18)
+          [e33] Image desc="document" @(27,253 20x11)
+      [e34] Row @(8,274 147x32)
+        [e35] Cell @(18,274 127x32) actions=open focused
+          [e36] StaticText "Applications" @(53,281 85x18)
+          [e37] Image @(26,285 22x11)
+      [e38] Row @(8,319 147x19)
+        [e39] Cell @(18,319 127x19) focused
+          [e40] StaticText "Locations" @(23,318 129x21)
+      [e41] Row @(8,338 147x32)
+        [e42] Cell @(18,338 127x32) actions=open focused
+          [e43] StaticText "iCloud Drive" @(53,345 85x18)
+          [e44] Image desc="iCloud" @(24,349 26x11)
+      [e45] Row @(8,370 147x32)
+        [e46] Cell @(18,370 127x32) actions=open focused
+          [e47] StaticText "owner" @(53,377 85x18)
+          [e48] Image desc="home" @(24,381 26x11)
+      [e49] Row @(8,402 147x32)
+        [e50] Cell @(18,402 127x32) actions=open focused
+          [e51] StaticText "<" @(53,409 66x18)
+          [e52] Image desc="Mac" @(24,413 26x11)
+          [e53] Button "Eject" desc="eject" @(121,413 14x11) actions=press disabled
+      [e54] Row @(8,434 147x32)
+        [e55] Cell @(18,434 127x32) actions=open focused
+          [e56] StaticText "Network" @(53,441 85x18)
+          [e57] Image @(26,445 22x11)
+      [e58] Row @(8,479 147x19)
+
