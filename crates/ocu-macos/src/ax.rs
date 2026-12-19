@@ -290,11 +290,17 @@ fn walk(
         return Vec::new();
     }
     *budget -= 1;
-    let role = el.string("AXRole").unwrap_or_else(|| "AXUnknown".into());
+    let mut role = el.string("AXRole").unwrap_or_else(|| "AXUnknown".into());
+    // A password field is a text field by role; only its subrole tells, and
+    // its value is never printed.
+    let secure = el.string("AXSubrole").is_some_and(|s| s == "AXSecureTextField");
+    if secure {
+        role = "AXSecureTextField".into();
+    }
     let name = el.string("AXTitle").filter(|s| !s.is_empty());
     let description = el.string("AXDescription").filter(|s| !s.is_empty());
     let label = el.string("AXLabel").filter(|s| !s.is_empty());
-    let value = if role == "AXStaticText" && name.is_none() {
+    let value = if secure || (role == "AXStaticText" && name.is_none()) {
         None
     } else {
         el.string("AXValue").filter(|v| !v.is_empty())

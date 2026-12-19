@@ -22,6 +22,10 @@ pub struct LaunchSpec {
     /// (macOS; elsewhere every launch is a fresh process).
     #[serde(default)]
     pub new_instance: bool,
+    /// Return as soon as the app is launched, before it has a window; the
+    /// client polls until it does (macOS).
+    #[serde(default)]
+    pub no_wait: bool,
     /// Bring the app to the front when it starts and before every action,
     /// instead of keeping it behind the user's windows (macOS, Windows).
     #[serde(default)]
