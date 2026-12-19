@@ -3,7 +3,15 @@
 //!
 //! fake_mcp RECORD [--session ID] [--fail TOOL] [--quit-on TOOL]
 //!     [--shift N] [--renumber] [--delay MS] [--frames] [--orphan]
-//!     [--attached-if FILE] [--rows N]
+//!     [--attached-if FILE] [--rows N] [--tree FILE [--then FILE] [--reads N]
+//!     [--clicks N]] [--ready MS] [--slow TOOL MS] [--posts FILE]
+//!     [--gone TOOL]
+//!
+//! `--tree` serves that file as the window; `--then` replaces it once more
+//! than `--reads` trees were read or `--clicks` clicks made. `--ready` makes
+//! trees fail until that long after start_session. `--gone` makes that tool
+//! report that the app behind the server died under the call. `--posts` appends the unix
+//! time in ms when an action takes effect, after any delay.
 
 use std::io::{BufRead, Write};
 
@@ -45,6 +53,19 @@ const TOOLS: &[&str] = &[
     "batch",
 ];
 
+const ACTS: &[&str] = &[
+    "click",
+    "move_mouse",
+    "drag",
+    "scroll",
+    "type_text",
+    "press_key",
+    "set_value",
+    "element_action",
+    "choose_file",
+    "wait",
+];
+
 /// base64 of the bytes "fake png bytes".
 const IMAGE: &str = "ZmFrZSBwbmcgYnl0ZXM=";
 
@@ -63,6 +84,12 @@ fn main() {
     let frames = args.iter().any(|a| a == "--frames");
     let delay = std::time::Duration::from_millis(number("--delay"));
     let (mut clicks, mut reads) = (0u64, 0u64);
+    let ready = std::time::Duration::from_millis(number("--ready"));
+    let slow = args.iter().position(|a| a == "--slow").map(|i| {
+        let ms = args[i + 2].parse().expect("a number");
+        (args[i + 1].as_str(), std::time::Duration::from_millis(ms))
+    });
+    let mut started = None;
     let mut record = std::fs::File::options()
         .create(true)
         .append(true)
@@ -108,7 +135,21 @@ fn main() {
                 }),
                 Some("tools/call") => {
                     std::thread::sleep(delay);
+                    if let Some((_, time)) = slow.filter(|s| s.0 == tool) {
+                        std::thread::sleep(time);
+                    }
                     let mut result = call(tool, arguments, session, option("--fail"));
+                    if option("--gone") == Some(tool) {
+                        result = json!({ "content": [{ "type": "text", "text": "Error: the OpenComputerUse app quit or restarted; its sessions ended with it" }], "isError": true });
+                    }
+                    if tool.ends_with("start_session") {
+                        started = Some(std::time::Instant::now());
+                    }
+                    if ACTS.contains(&tool) && result["isError"] == false {
+                        if let Some(posts) = option("--posts") {
+                            post(posts);
+                        }
+                    }
                     if result["isError"] == false && tool == "click" {
                         clicks += 1;
                     }
@@ -119,10 +160,20 @@ fn main() {
                             .iter()
                             .find_map(|key| arguments[key].as_u64());
                         let most = cut.unwrap_or(1500);
-                        let text = tree(ids, clicks, reads, frames, most);
+                        let then = option("--then").filter(|_| {
+                            option("--reads").is_some_and(|_| reads > number("--reads"))
+                                || option("--clicks").is_some_and(|_| clicks >= number("--clicks"))
+                        });
+                        let text = match then.or(option("--tree")) {
+                            Some(file) => std::fs::read_to_string(file).expect("the tree file"),
+                            None => tree(ids, clicks, reads, frames, most),
+                        };
                         let rows = (0..number("--rows"))
                             .map(|n| format!("  [e{}] Row \"row {n}\"\n", n + 1000));
                         result["content"][0]["text"] = json!(text + &rows.collect::<String>());
+                    }
+                    if tool == "get_ui_tree" && started.is_some_and(|at| at.elapsed() < ready) {
+                        result = json!({ "content": [{ "type": "text", "text": "Error: no window yet" }], "isError": true });
                     }
                     // The real server says when a session joined a running app.
                     let attached =
@@ -141,6 +192,19 @@ fn main() {
             );
         }
     }
+}
+
+fn post(file: &str) {
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("a clock after 1970")
+        .as_millis();
+    let mut file = std::fs::File::options()
+        .create(true)
+        .append(true)
+        .open(file)
+        .expect("open the posts file");
+    writeln!(file, "{ms}").expect("write the posts file");
 }
 
 /// A calculator window: `ids` is added to every element number, the display
@@ -182,21 +246,9 @@ fn call(tool: &str, arguments: &Value, session: &str, fail: Option<&str>) -> Val
         return json!({ "content": [{ "type": "text", "text": "Error: failed" }], "isError": true });
     }
     // The real server acknowledges an action with "Done: <tool>."
-    let acts = [
-        "click",
-        "move_mouse",
-        "drag",
-        "scroll",
-        "type_text",
-        "press_key",
-        "set_value",
-        "element_action",
-        "choose_file",
-        "wait",
-    ];
     let text = if tool.ends_with("start_session") {
         json!({ "session_id": session }).to_string()
-    } else if acts.contains(&tool) {
+    } else if ACTS.contains(&tool) {
         format!("Done: {tool}.")
     } else {
         format!("{tool} {arguments}")

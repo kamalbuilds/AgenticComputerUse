@@ -1,22 +1,24 @@
 //! ocu-guard: an MCP stdio proxy that judges every tool call against a
 //! policy and logs it, and replays such a log.
 
-mod policy;
+#[cfg(unix)]
+pub(crate) mod agent;
 
 use std::collections::{HashMap, VecDeque};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, bail, Context as _, Result};
 use base64::Engine as _;
+use ocu_overlay::policy::Policy;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-
-use policy::Policy;
 
 const USAGE: &str = "\
 ocu-guard: a policy-enforcing, logging MCP proxy
@@ -25,10 +27,14 @@ USAGE:
     ocu-guard mcp [--policy FILE] [--log FILE] [-- CMD ARGS...]
     ocu-guard replay LOG [--policy FILE] [--log FILE] [-- CMD ARGS...]
     ocu-guard run STEPS [--policy FILE] [--log FILE] [-- CMD ARGS...]
+    ocu-guard do TASK [--app APP] [--id ID] [--resume TOKEN] [--answer TEXT]
+                      [--policy FILE] [--log FILE] [-- CMD ARGS...]
+    ocu-guard agent [--headless] [--policy FILE] [--log FILE] [-- CMD ARGS...]
     ocu-guard --version
 
 STEPS is a file, `-` for stdin, or inline JSON.
-CMD defaults to `opencomputeruse mcp`.";
+CMD defaults to `opencomputeruse mcp`.
+With OCU_BUNDLE=1, `mcp` serves one tool, tandem_do, unless --dev is given.";
 
 /// How long a server may stay silent once its input is closed.
 const CLOSE_GRACE: Duration = Duration::from_secs(30);
@@ -81,6 +87,10 @@ fn run() -> Result<i32> {
     let command = args.next().unwrap_or_default();
     match command.as_str() {
         "mcp" | "replay" | "run" => {}
+        #[cfg(unix)]
+        "do" => return agent::do_command(args),
+        #[cfg(unix)]
+        "agent" => return agent::agent_command(args),
         "--version" => {
             println!("ocu-guard {}", env!("CARGO_PKG_VERSION"));
             return Ok(0);
@@ -92,6 +102,7 @@ fn run() -> Result<i32> {
         _ => bail!("{USAGE}"),
     }
     let (mut policy, mut log, mut source, mut child) = (None, None, None, Vec::new());
+    let mut dev = false;
     while let Some(arg) = args.next() {
         let mut value = || {
             args.next()
@@ -101,6 +112,7 @@ fn run() -> Result<i32> {
         match arg.as_str() {
             "--policy" => policy = Some(value()?),
             "--log" => log = Some(value()?),
+            "--dev" if command == "mcp" => dev = true,
             "--" => {
                 child = args.by_ref().collect();
                 if child.is_empty() {
@@ -112,6 +124,13 @@ fn run() -> Result<i32> {
             }
             _ => bail!("unexpected argument \"{arg}\"\n\n{USAGE}"),
         }
+    }
+    #[cfg(unix)]
+    if command == "mcp" && !dev && std::env::var_os("OCU_BUNDLE").is_some_and(|v| v == "1") {
+        if !child.is_empty() {
+            bail!("the bundle's server takes no command");
+        }
+        return agent::tandem_mcp(policy, log);
     }
     // The policy loads before anything is spawned: never run unguarded.
     let policy = Policy::load(policy.as_deref())?;
@@ -233,6 +252,14 @@ impl Log {
             entry["batch"] = batch.clone();
         }
         let line = line_of(&entry)?;
+        let wrote = self.file.write_all(&line).and_then(|()| self.file.flush());
+        self.failed |= wrote.is_err();
+        wrote.context("writing the log")
+    }
+
+    /// A line that is not a call: a model turn, or a find the agent ran.
+    fn note(&mut self, entry: &Value) -> Result<()> {
+        let line = line_of(entry)?;
         let wrote = self.file.write_all(&line).and_then(|()| self.file.flush());
         self.failed |= wrote.is_err();
         wrote.context("writing the log")
@@ -531,6 +558,8 @@ struct Server {
     sender: Sender<Event>,
     /// Lines that arrived while the guard waited for its own reply.
     held: VecDeque<Event>,
+    /// Set to stop waiting on the server and kill it.
+    cancel: Option<Arc<AtomicBool>>,
     /// The process that started the guard: the client.
     #[cfg(unix)]
     parent: u32,
@@ -561,6 +590,7 @@ impl Server {
             events,
             sender,
             held: VecDeque::new(),
+            cancel: None,
             #[cfg(unix)]
             parent: std::os::unix::process::parent_id(),
         })
@@ -866,15 +896,53 @@ fn unframed(body: &str) -> String {
     format!("{}{}", &body[..start], &body[end..])
 }
 
+/// The tree roles a line's role word means.
+fn role_is(word: &str, role: &str) -> bool {
+    let roles: &[&str] = match word {
+        "button" => &["Button"],
+        "link" => &["Link"],
+        "field" | "textfield" => &["TextField", "TextArea", "ComboBox", "SearchField"],
+        "textarea" => &["TextArea"],
+        "checkbox" => &["CheckBox"],
+        "radio" => &["RadioButton"],
+        "tab" => &["Tab", "RadioButton"],
+        "menu" => &["Menu", "MenuButton", "MenuBarItem"],
+        "menuitem" => &["MenuItem"],
+        "text" => &["StaticText", "Heading", "TextView"],
+        "popup" => &["PopUpButton"],
+        "combobox" => &["ComboBox"],
+        "radiobutton" => &["RadioButton"],
+        "icon" => &["Image"],
+        _ => return role.eq_ignore_ascii_case(word),
+    };
+    roles.contains(&role)
+}
+
+/// Whether a tree line can be pressed.
+fn pressable(line: &str) -> bool {
+    let after = &line[line.rfind('"').map_or(0, |i| i + 1)..];
+    after.split_once(" actions=").is_some_and(|(_, actions)| {
+        actions
+            .split([',', ' '])
+            .any(|a| matches!(a, "press" | "confirm" | "pick" | "showmenu"))
+    })
+}
+
 /// The element lines whose name, value or desc equal `find`, else those that
-/// contain it. Frames count only for a `find` that spells one out.
-fn matches<'a>(tree: &'a str, find: &str) -> Vec<&'a str> {
+/// contain it, limited to `role` when given. Among several, an action takes
+/// the pressable ones and a read the others. Frames count only for a `find`
+/// that spells one out.
+fn matches<'a>(tree: &'a str, find: &str, acting: bool, role: Option<&str>) -> Vec<&'a str> {
     let find = norm(find);
     // The printer's own escaping of names.
     let exact = format!("\"{}\"", find.replace('\n', "\\n").replace('"', "\\\""));
     let lines: Vec<(&str, String)> = tree
         .lines()
-        .filter_map(|l| element(l).map(|(_, body)| (l.trim(), norm(body))))
+        .filter_map(|l| element(l).map(|(_, body)| (l.trim(), body)))
+        .filter(|(_, body)| {
+            role.is_none_or(|r| role_is(r, body.split(' ').next().unwrap_or_default()))
+        })
+        .map(|(line, body)| (line, norm(body)))
         .collect();
     let having = |text: &str| -> Vec<&'a str> {
         lines
@@ -886,10 +954,23 @@ fn matches<'a>(tree: &'a str, find: &str) -> Vec<&'a str> {
             .collect()
     };
     let equal = having(&exact);
-    if equal.is_empty() {
+    let hits = if equal.is_empty() {
         having(&find)
     } else {
         equal
+    };
+    if hits.len() < 2 {
+        return hits;
+    }
+    let preferred: Vec<&str> = hits
+        .iter()
+        .copied()
+        .filter(|line| pressable(line) == acting)
+        .collect();
+    if preferred.is_empty() {
+        hits
+    } else {
+        preferred
     }
 }
 
@@ -1087,7 +1168,7 @@ fn exec(
             if let Some(reason) = server.abandoned(&meta["id"]) {
                 return Outcome::Abandoned(reason);
             }
-            let hits = matches(&text, find);
+            let hits = matches(&text, find, !find_only, None);
             if find_only {
                 if hits.is_empty() == step.gone {
                     break Ok(hits.into_iter().map(String::from).collect());
@@ -1477,11 +1558,27 @@ fn request(server: &mut Server, guard: &mut Guard, msg: &Value) -> Result<Value>
     if let Some(reply) = replies.pop() {
         return Ok(reply);
     }
+    let cancelled = |server: &Server| {
+        server
+            .cancel
+            .as_ref()
+            .is_some_and(|c| c.load(Ordering::SeqCst))
+    };
+    if cancelled(server) {
+        bail!("cancelled before the call was sent");
+    }
     server.send(&forward.context("nothing to send")?)?;
+    // A kill must not wait for a slow reply.
+    let slice = Duration::from_millis(if server.cancel.is_some() { 10 } else { 100 });
     let deadline = Instant::now() + REPLY_TIMEOUT;
     let mut heard = Instant::now();
     loop {
-        let event = server.events.recv_timeout(Duration::from_millis(100));
+        if cancelled(server) {
+            server.child.kill().context("killing the server")?;
+            server.held.push_back(Event::Server(None));
+            bail!("cancelled; the server was killed");
+        }
+        let event = server.events.recv_timeout(slice);
         match event {
             Ok(Event::Server(Some(line))) => {
                 let ours = serde_json::from_slice::<Value>(&line)

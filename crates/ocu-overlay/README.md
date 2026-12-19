@@ -1,6 +1,8 @@
 # ocu-guard
 
-A policy-enforcing, logging MCP proxy for `opencomputeruse mcp`. The MCP client talks to ocu-guard over stdio, ocu-guard talks to the server, and every tool call is judged against an allowlist before the server sees it.
+The Tandem agent and a policy-enforcing, logging MCP proxy for `opencomputeruse mcp`. Every tool call, from a model, a person or another program, is judged against an allowlist before the server sees it.
+
+- `ocu-guard do "task"` runs one task and prints a short receipt.
 
 - A blocked call never reaches the server. The client gets a tool result with `isError: true` and the text `blocked by ocu-guard: <reason>`.
 - `tools/list` shows only the tools the policy allows. A tool added by a later server version stays hidden and blocked until the policy names it.
@@ -13,6 +15,9 @@ A policy-enforcing, logging MCP proxy for `opencomputeruse mcp`. The MCP client 
 ocu-guard mcp [--policy FILE] [--log FILE] [-- CMD ARGS...]
 ocu-guard replay LOG [--policy FILE] [--log FILE] [-- CMD ARGS...]
 ocu-guard run STEPS [--policy FILE] [--log FILE] [-- CMD ARGS...]
+ocu-guard do TASK [--app APP] [--id ID] [--resume TOKEN] [--answer TEXT]
+                  [--policy FILE] [--log FILE] [-- CMD ARGS...]
+ocu-guard agent [--headless] [--policy FILE] [--log FILE] [-- CMD ARGS...]
 ocu-guard --version
 ```
 
@@ -23,6 +28,67 @@ ocu-guard --version
 `replay` starts a fresh server and re-sends the allowed calls of `LOG` in order, carrying new session ids into later calls. It prints one line per step, says whether each image hash matches the logged one, and exits 1 when a step that succeeded before now fails or the policy denies a step. A step that a batch picked with `find` is picked again from a fresh accessibility tree, so it lands on the right element after ids change.
 
 `run` executes one batch from the shell.
+
+## Agent and do
+
+`ocu-guard do` sends a task to the agent over `control.sock` and prints the receipt. It starts a headless agent when none is listening. The agent holds the engine, keeps its sessions between tasks, and runs one task at a time.
+
+```sh
+ocu-guard do 'open "Calculator"
+click "7"
+click "Add"
+click "1"
+click "Equals"
+expect text "8"'
+```
+
+A goal made of command lines runs with no model. A goal in plain words goes to the planner model, which gets a compact digest of the app's window and answers in the same command lines. The app is the one the task names among the installed apps, or `--app`. A running app is read before the first turn. An app that has to launch is opened in the background while the model writes, and stays open afterwards.
+
+| Command | What it does |
+|---|---|
+| `open "App"` | Starts or joins an installed app. Command names and paths are refused. |
+| `click`, `double`, `right` | Presses a target. |
+| `set TARGET "value"`, `select "option" in TARGET` | Writes a value. |
+| `type "text" [into TARGET]`, `press CHORD` | Sends keystrokes. |
+| `scroll up\|down\|left\|right [N] [in TARGET]` | Scrolls. |
+| `wait TARGET [gone] [N ms]`, `read TARGET` | Waits for or reads an element. |
+| `expect TARGET [= "value" or ~ "part"]` | Checks the result. A passed check is what makes a receipt `ok`. |
+| `note`, `say`, `ask`, `done` | Keeps a fact, tells the user, asks the caller, ends. |
+
+A target is an id from the digest (`e9`), a name in quotes, or a role and a name (`button "7"`). A `?` before a line skips it when the target is absent. When several elements share a name, an action takes the one that can be pressed and a read takes the other.
+
+Each line runs as soon as it is complete. Its target is found again in a fresh tree first: an element that is missing, ambiguous, renamed or of another role is refused and gets no input. The first line that fails ends that reply, and the model gets the failure with what changed. A task ends as stuck after 6 turns or 120 s.
+
+### Receipts
+
+```
+ok  7 plus 1 in Calculator  1 turn  5 steps  1.62 s
+read e4 "8"   expect passed
+```
+
+| Receipt | Meaning | Exit |
+|---|---|---|
+| `ok` | The last check passed, or the task only read. | 0 |
+| `ran` | Every step posted, and the program ended on a step rather than an `expect` or `read` line. | 1 |
+| `fail step 4/6 ...` | Names the step that stopped the task, gives every step's state, and carries a `resume=` token that picks the task up from there. | 1 |
+| `busy` | Another task is running. Nothing is queued. | 3 |
+| `ask "..."` | The planner needs an answer: send `--resume TOKEN --answer TEXT`. | 4 |
+
+`--resume` continues from the first step that did not post. A step that may have posted is never sent again. A call with an `--id` seen in the last 10 minutes returns the stored receipt and runs nothing.
+
+### Confirms, pause and kill
+
+A step the risk judge marks, such as pressing Send or Delete, or return in a mail or chat app, waits for the owner on the Tandem pill. No answer in 20 s declines it, and without the app it is declined at once. Policy refusals and declined confirms end the task. No session may drive Tandem itself.
+
+Typed or spoken input from the owner is never refused: an outside task stops at the next step as `paused by owner`, and the owner's own task takes the words as a correction. A kill stops the engine child, so no further input can post, and marks the step in flight as `may have posted`. A caller that disconnects kills its own task.
+
+### With Tandem.app
+
+`ocu-guard agent` speaks JSON Lines on stdin and stdout, one object per line tagged by `t`. It reads `text`, `final`, `ptt_down`, `pause`, `resume`, `kill` and `confirm`, and writes `stage`, `step`, `session`, `confirm`, `say` and `done`. It takes over from a headless agent that is already running, and exits when its input closes.
+
+`control.sock` and the agent's lock are in `~/Library/Application Support/Tandem` (mode 0700, socket 0600). `TANDEM_SUPPORT_DIR` moves them. The agent log also gets one `turn` line per model turn, with token usage and stage times in nanoseconds of `CLOCK_UPTIME_RAW`.
+
+`scripts/ocu "task"` is `ocu-guard do` from `dist/`.
 
 ## Batch and run
 
@@ -39,7 +105,7 @@ A step is a tool's own arguments plus `tool`, given as `click` or with the prefi
 | `{"tool": "click", "find": "Not now", "optional": true}` | Skips the step when nothing matches. |
 | `{"tool": "start_session", "app": "TextEdit", "keep_open": true}` | Starts a session that leaves the app open when it ends (macOS). |
 
-`find` is an element's exact name, `desc` or value, or else any text from one tree line, ignoring case. An element's frame counts only when `find` spells it out, as in `"Clear" @(64,133`, which tells two equal buttons apart. When several elements match, the step stops with their lines instead of picking one. `timeout_ms` on a step sets how long `find` keeps reading the tree.
+`find` is an element's exact name, `desc` or value, or else any text from one tree line, ignoring case. When more than one line matches, an action keeps the ones that can be pressed and a wait step keeps the others. An element's frame counts only when `find` spells it out, as in `"Clear" @(64,133`, which tells two equal buttons apart. When several elements match, the step stops with their lines instead of picking one. `timeout_ms` on a step sets how long `find` keeps reading the tree.
 
 The policy judges every step before the first one runs, so a batch with one blocked step does nothing at all. Each call the batch then makes, tree reads included, is judged again on its final arguments and logged with the batch id and step number. The text given to `find` stays in ocu-guard: the server receives an element id. A batch stops at its first failed step. It also stops, without acting again, when the client cancels it or the client's process ends, even in the middle of a wait.
 
@@ -78,8 +144,6 @@ total 1281ms
 ```
 
 The five clicks and the read take 336 ms together. The same clicks with a screenshot after each one, the server's default for single calls, take 2889 ms.
-
-`scripts/ocu "task"` hands a task in plain words to a fast model whose only tool is `batch`. "Compute 7 plus 1 in Calculator and tell me the number" finishes in two model turns and 4.1 s, and "12 times 12" in two turns and 3.9 s.
 
 `ocu-guard run` takes the same steps as a file, as `-` for stdin, or as inline JSON; a bare array is the list of steps. It starts the server, runs the batch, ends any session the batch left open, and exits 0 when every step succeeds, 1 on a blocked or failed step, and 2 on a usage, parse, start or log error.
 
@@ -155,6 +219,22 @@ A call a batch made also has `"batch": {"id": 7, "step": 2, "find": "Equals"}`, 
 `replay` re-sends the `allow` entries.
 
 ## Use it from an MCP client
+
+With `OCU_BUNDLE=1`, as in Tandem.app, `ocu-guard mcp` serves one tool, `tandem_do`, with `goal`, `app`, `id`, `resume` and `answer`, and answers with the receipt. Every other tool name is unknown. Confirms still go to the owner's pill.
+
+```json
+{
+  "mcpServers": {
+    "tandem": {
+      "command": "/path/to/ocu-guard",
+      "args": ["mcp"],
+      "env": { "OCU_BUNDLE": "1" }
+    }
+  }
+}
+```
+
+Without it, or with `--dev`, `mcp` proxies the server's tools and `batch` for engine work:
 
 ```json
 {
