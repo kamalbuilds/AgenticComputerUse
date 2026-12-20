@@ -65,6 +65,62 @@ impl Config {
             draft_rss_cap_kb: 250 * 1024,
         }
     }
+
+    /// The planner from OCU_PLANNER_PROGRAM and OCU_PLANNER_MODEL, else from
+    /// `program=` and `model=` lines in ~/.config/ocu/planner.conf. The model
+    /// replaces the escalation model too: another vendor has no haiku/sonnet pair.
+    pub fn with_overrides(mut self) -> Self {
+        let file = std::env::var_os("HOME")
+            .and_then(|home| {
+                std::fs::read_to_string(PathBuf::from(home).join(".config/ocu/planner.conf")).ok()
+            })
+            .unwrap_or_default();
+        self.apply(
+            |key| std::env::var(format!("OCU_PLANNER_{}", key.to_uppercase())).ok(),
+            &file,
+        );
+        self
+    }
+
+    fn apply(&mut self, env: impl Fn(&str) -> Option<String>, file: &str) {
+        let get = |key: &str| {
+            env(key)
+                .or_else(|| {
+                    file.lines().find_map(|line| {
+                        let value = line.trim().strip_prefix(key)?.trim_start().strip_prefix('=')?;
+                        Some(value.trim().to_string())
+                    })
+                })
+                .filter(|value| !value.is_empty())
+        };
+        if let Some(program) = get("program") {
+            self.program = program.into();
+        }
+        if let Some(model) = get("model") {
+            self.escalation_model = model.clone();
+            self.model = model;
+        }
+    }
+}
+
+#[cfg(test)]
+mod overrides {
+    use super::Config;
+
+    #[test]
+    fn env_beats_file_and_model_sets_both() {
+        let file = "# planner\nprogram = /bin/planner\nmodel=subq/subq-savant-latest\n";
+        let mut config = Config::new("");
+        config.apply(|key| (key == "program").then(|| "/env/planner".to_string()), file);
+        assert_eq!(config.program.to_str(), Some("/env/planner"));
+        assert_eq!(config.model, "subq/subq-savant-latest");
+        assert_eq!(config.escalation_model, "subq/subq-savant-latest");
+
+        let mut plain = Config::new("");
+        plain.apply(|_| None, "");
+        assert_eq!((plain.program.to_str(), plain.model.as_str()), (Some("claude"), "haiku"));
+        assert_eq!(plain.escalation_model, "sonnet");
+    }
 }
 
 /// The process in each slot.

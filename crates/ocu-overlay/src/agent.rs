@@ -2778,7 +2778,7 @@ pub fn agent_command(mut args: impl Iterator<Item = String>) -> Result<i32> {
     };
     let (mut agent, front) = Agent::new(policy, start.log, start.command)?;
     // Warm before the first task. Without claude, command-line goals still run.
-    match Pool::new(model::Config::new(format.prompt())) {
+    match Pool::new(model::Config::new(format.prompt()).with_overrides()) {
         Ok(pool) => agent.planner = Some(Box::new(Warm::new(pool))),
         Err(e) => eprintln!("ocu-guard: no planner model: starting claude: {e}"),
     }
