@@ -477,6 +477,8 @@ fn statement(verb: &str, rest: &str, optional: bool) -> Result<Compiled, String>
                 let number = match word.strip_suffix("ms") {
                     Some(number) => number,
                     None if lx.keyword("ms") => word,
+                    // ponytail: planners write a bare "wait X 2000"; a bare integer is ms.
+                    None if !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit()) => word,
                     None => return Err(format!("wait takes a time as N ms, not {word}")),
                 };
                 let ms = number

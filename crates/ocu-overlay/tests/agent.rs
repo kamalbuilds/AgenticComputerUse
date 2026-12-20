@@ -149,6 +149,7 @@ fn utterances_compile_to_batch_steps() {
         ("wait \"Spinner\" gone", vec![json!({"find": "Spinner", "gone": true})]),
         ("wait button \"OK\" 250ms", vec![json!({"find": "OK", "role": "button", "timeout_ms": 250})]),
         ("wait e9", vec![json!({"element": "e9"})]),
+        ("wait e4 2000", vec![json!({"element": "e4", "timeout_ms": 2000})]),
         // Expect and read.
         ("expect \"Saved\"", vec![json!({"find": "Saved"})]),
         ("expect e4 = \"8\"", vec![json!({"element": "e4"}), json!({"is": "8"})]),
@@ -195,7 +196,7 @@ fn utterances_compile_to_batch_steps() {
     ];
     let mut table: Vec<(String, Vec<Value>)> = sums.into();
     table.extend(rows.into_iter().map(|(p, s)| (p.to_string(), s)));
-    assert_eq!(table.len(), 60);
+    assert_eq!(table.len(), 61);
     let wrong: Vec<String> = table
         .iter()
         .filter(|(program, want)| run(program) != *want)
