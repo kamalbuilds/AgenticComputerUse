@@ -1,8 +1,8 @@
 <p align="center"><img src="assets/icon.svg" width="128" height="128" alt="OpenComputerUse icon"></p>
 
-# OpenComputerUse
+# Tangem : Agentic Computer use
 
-Computer use for agents that runs in the background, as an MCP server.
+Computer use for agents that runs in the background, not as an mcp because it bloats the context 
 Start a session with an app and get back a session id. Drive the app with
 that id, then end the session. The app works behind your other windows,
 and your pointer, keyboard focus and frontmost app stay where they are.
