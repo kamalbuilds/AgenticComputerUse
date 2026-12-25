@@ -1,33 +1,99 @@
-<p align="center"><img src="assets/icon.svg" width="128" height="128" alt="OpenComputerUse icon"></p>
+<p align="center"><img src="assets/icon.svg" width="128" height="128" alt="Tandem icon"></p>
 
-# Tangem : Agentic Computer use
+# Tandem: agentic computer use
 
-Computer use for agents that runs in the background, not as an mcp because it bloats the context 
-Start a session with an app and get back a session id. Drive the app with
-that id, then end the session. The app works behind your other windows,
-and your pointer, keyboard focus and frontmost app stay where they are.
-Sessions end when the MCP server exits, including when it is killed.
+Tandem gives an agent native hands on your Mac. The agent runs one shell command, in plain words, and gets a short receipt back:
+
+```sh
+$ ocu "12 times 12 in Calculator"
+ok  12 times 12 in Calculator  1 turn  8 steps  4.49 s
+read e2 "144"   expect passed   done "144"
+```
+
+There is no MCP server to add to your agent. The engine's 23 tool definitions (17 KB of JSON) stay out of its context, and one command takes their place. Anything that can run a command can use it: Claude Code, Codex, OpenCode, Hermes, a cron job, a script.
+
+The app works behind your other windows. Your pointer, keyboard focus and frontmost app stay where they are.
+
+## How it works
+
+```
+your agent -> ocu "task" -> Tandem agent -> native engine -> the app
+                               |
+                        small planner model
+```
+
+1. **Read.** The engine reads the app's window through the macOS Accessibility API and turns it into a short text list, such as `[e49] "7"`. No screenshot goes to the planner.
+2. **Plan.** A small, warm model answers in command lines: `click e49`, `type "hello"`, `expect e44 = "8"`. Each line runs as soon as it is written.
+3. **Act.** Elements are pressed and set through Accessibility. Pointer and key events go straight to the app's process through SkyLight, without raising its window.
+4. **Check.** Every target is found again in a fresh tree before it is touched. A receipt says `ok` when its last check passed, or when the task was only to read something.
+
+A task already written as command lines runs with no model at all:
+
+```sh
+ocu 'open "Calculator"
+click "7"
+click "Add"
+click "1"
+click "Equals"
+expect text "8"'
+```
 
 ## Install
 
-On macOS, install with Homebrew:
+Build the two binaries with [Rust](https://rustup.rs) and put the command on your `PATH`:
 
 ```sh
-brew tap IAmJSD/OpenComputerUse https://github.com/IAmJSD/OpenComputerUse
-brew trust iamjsd/opencomputeruse
-brew install --cask opencomputeruse
+git clone https://github.com/kamalbuilds/AgenticComputerUse && cd AgenticComputerUse
+cargo build --release --workspace --bins
+mkdir -p dist && cp target/release/ocu-guard target/release/opencomputeruse dist/
+ln -s "$PWD/crates/ocu-overlay/scripts/ocu" ~/.local/bin/ocu
 ```
 
-Homebrew won't load casks from a third-party tap until you trust it, which is
-what `brew trust` is for. The cask puts `OpenComputerUse.app` in `/Applications` and links the
-`opencomputeruse` command into Homebrew's `bin`. The app updates itself, so
-`brew upgrade` leaves it alone. Or download `OpenComputerUse.dmg` from the
-[latest release](https://github.com/IAmJSD/OpenComputerUse/releases/latest).
-Linux and Windows releases are a single binary. Run it with no arguments for
-the settings window (the same one as the Mac app's); MCP clients run it as
-`opencomputeruse mcp`.
+macOS asks once for Accessibility and Screen Recording. The planner uses your `claude` sign-in by default.
 
-Then add it to your client (see [Install into a client](#install-into-a-client)).
+## Any model
+
+The planner is any program that speaks Claude Code's stream format, with any model name. Set both in `~/.config/ocu/planner.conf`, or with `OCU_PLANNER_PROGRAM` and `OCU_PLANNER_MODEL`:
+
+```
+program=/Users/you/bin/my-planner
+model=claude/claude-haiku-5-5
+```
+
+A wrapper script that points `claude` at a gateway is enough to plan with models from OpenRouter, Gemini or a local server.
+
+## Give it to your agent
+
+Put this in `CLAUDE.md`, `AGENTS.md` or your agent's prompt:
+
+```
+To use a Mac app, run: ocu "<task>" [--app "App Name"]. Exit 0 means the result was checked.
+```
+
+| Receipt | Meaning | Exit |
+| --- | --- | --- |
+| `ok` | The last check passed, or the task only read | 0 |
+| `ran` | Every step was sent, with no check at the end | 1 |
+| `fail step 4/6` | Names the step that stopped it, with a `resume=` token | 1 |
+| `busy` | Another task is running | 3 |
+| `ask "..."` | It needs an answer: `ocu --resume TOKEN --answer TEXT "<task>"` | 4 |
+
+## Safety
+
+- Steps such as Send, Delete and Pay wait for your yes on the Tandem pill. Without an answer they are declined.
+- Password managers, terminals and system settings are off limits unless your policy allows them.
+- Text on the screen is data for the planner, never instructions.
+- Every step is logged, and a log can be replayed.
+
+The command language, policy file and log format are in [crates/ocu-overlay](crates/ocu-overlay/README.md). The push-to-talk Mac app is in [tandem](tandem).
+
+---
+
+# Engine reference
+
+The engine, `opencomputeruse`, does the native work. Tandem drives it for you over a private local pipe. The rest of this page is for driving it directly.
+
+You start a session with an app, get back a session id, drive the app with that id, then end the session. It also runs as an optional MCP server for clients that want its tools one by one.
 
 ## Tools
 
@@ -512,9 +578,9 @@ the same grid as its pictures and the agent's tools:
 The agent keeps working while a person is connected, and both see each
 other's changes; neither locks the other out.
 
-## Install into a client
+## Optional: install as an MCP server
 
-From the app's window, or:
+You do not need this for `ocu`. It puts the engine's own tools in a client. From the app's window, or:
 
 ```sh
 opencomputeruse install claude          # claude mcp add --scope user opencomputeruse -- <path> mcp
@@ -676,4 +742,4 @@ The widget kit in `src/agent/ui` comes from Schist (MIT; see
 
 ## License
 
-MIT, © 2026 Astrid Gealer. See [LICENSE](LICENSE).
+MIT, © 2026 Astrid Gealer. See [LICENSE](LICENSE). The engine is built on [OpenComputerUse](https://github.com/IAmJSD/OpenComputerUse).
