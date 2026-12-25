@@ -14,7 +14,7 @@ An entry with no role word is a button. Ids like e9 name elements. Flags after a
 Steps
 {"tool":"start_session","app":"App"}        start or switch to an app
 {"tool":"click",TARGET}                     also "count":2 to double click, "button":"right"
-{"tool":"set_value",TARGET,"value":"v"}     put a value in a field at once
+{"tool":"set_value",TARGET,"value":"v"}     replace the whole text at once
 {"tool":"element_action",TARGET,"action":"focus"}   focus a field before typing
 {"tool":"type_text","text":"t"}             real keystrokes
 {"tool":"press_key","keys":"cmd+a return"}  keys: return escape tab and chords

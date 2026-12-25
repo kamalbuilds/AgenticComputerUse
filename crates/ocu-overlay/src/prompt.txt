@@ -14,9 +14,9 @@ An entry with no role word is a button. Ids like e9 name elements. Flags after a
 Commands
 open "App"                      start or switch to an app
 click TARGET                    also: double TARGET, right TARGET
-set TARGET "value"              put a value in a field at once
+set TARGET "value"              replace the whole text at once
 type "text" [into TARGET]       real keystrokes
-press CHORD [CHORD ...]         cmd+a return escape tab
+press CHORD [CHORD ...]         return escape tab cmd+s
 scroll up|down|left|right [N] [in TARGET]
 select "option" in TARGET
 wait TARGET [gone] [N ms]

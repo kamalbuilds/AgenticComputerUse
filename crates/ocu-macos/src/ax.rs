@@ -69,6 +69,11 @@ impl Element {
             .and_then(|v| v.downcast_ref::<CFBoolean>().map(|b| b.as_bool()))
     }
 
+    pub fn number(&self, name: &str) -> Option<i64> {
+        self.attr(name)
+            .and_then(|v| v.downcast_ref::<CFNumber>().and_then(|n| n.as_i64()))
+    }
+
     pub fn elements(&self, name: &str) -> Vec<Element> {
         self.attr(name).map(elements_in).unwrap_or_default()
     }
@@ -613,6 +618,31 @@ pub(crate) fn press(el: &impl Pressable, click: impl FnOnce(CGPoint) -> Result<(
         "cannot click this {}: it has no press action (its actions: {offered}), it is off screen or covered, and it takes neither focus nor selection. Scroll it into view, or act on another element",
         el.role().trim_start_matches("AX")
     )
+}
+
+/// Selects all the text of the app's focused text element. An AppKit app in
+/// the background ignores cmd+a as keys. False when there is no such element,
+/// or it did not take the selection.
+pub fn select_all_text(pid: i32) -> bool {
+    let Some(el) = Element::application(pid).element("AXFocusedUIElement") else {
+        return false;
+    };
+    let text = matches!(
+        el.string("AXRole").as_deref(),
+        Some("AXTextArea" | "AXTextField" | "AXComboBox")
+    );
+    let Some(length) = el.number("AXNumberOfCharacters").filter(|_| text) else {
+        return false;
+    };
+    let all = [0, length as isize];
+    // SAFETY: a CFRange is two isize: location, length.
+    let Some(range) = (unsafe { AXValue::new(AXValueType::CFRange, NonNull::from(&all).cast()) })
+    else {
+        return false;
+    };
+    let selected =
+        || ax_value::<[isize; 2]>(&*el.attr("AXSelectedTextRange")?, AXValueType::CFRange);
+    el.set("AXSelectedTextRange", &range).is_ok() && selected() == Some(all)
 }
 
 /// "press", "showmenu", "AXPress" → "AXPress", "AXShowMenu".

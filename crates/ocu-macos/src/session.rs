@@ -1169,8 +1169,13 @@ impl Session for MacSession {
             Action::Scroll { x, y, dx, dy } => input::scroll(&t, Self::point(&w, *x, *y), *dx, *dy),
             Action::TypeText { text } => input::type_text(&t, text),
             Action::PressKey { keys } => {
+                let select_all = parse_chord("cmd+a")?;
                 for chord in parse_chords(keys)? {
-                    input::press(&t, &chord)?;
+                    // A page handles its own shortcuts.
+                    let native = !self.chromium && !self.gecko && t.pid == self.pid;
+                    if !(native && chord == select_all && ax::select_all_text(self.pid)) {
+                        input::press(&t, &chord)?;
+                    }
                     sleep(Duration::from_millis(30));
                 }
                 Ok(())
