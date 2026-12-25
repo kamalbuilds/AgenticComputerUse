@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Tandem against Freefall: the same tasks, model, apps and post-checks, on this Mac.
+
+usage: FREEFALL/.venv/bin/python crates/ocu-overlay/scripts/bench-freefall --freefall FREEFALL
+           --guard GUARD --engine "ENGINE mcp" [--apps Calculator,TextEdit] [--runs 1] [--model MODEL]
+
+Setup, post-check and teardown are scripts/bench's own, so neither agent grades itself.
+Freefall runs its background mode with its client connected before the clock starts.
+Pointer and frontmost changes are recorded, not failed: the owner may be using the Mac.
+Each run is one JSON line in ~/Library/Caches/tandem-bench/versus-*.jsonl.
+"""
+
+import argparse
+import asyncio
+import importlib.machinery
+import importlib.util
+import json
+import os
+import statistics
+import threading
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve()
+loader = importlib.machinery.SourceFileLoader("tandem_bench", str(HERE.with_name("bench")))
+bench = importlib.util.module_from_spec(importlib.util.spec_from_loader("tandem_bench", loader))
+loader.exec_module(bench)
+
+GATEWAY = os.environ.get("FREEFALL_OPENAI_COMPATIBLE_BASE_URL", "http://127.0.0.1:3425/v1")
+
+
+class Freefall:
+    def __init__(self, repo, model, out):
+        os.environ["FREEFALL_OPENAI_COMPATIBLE_BASE_URL"] = GATEWAY
+        from freefall.config import Config
+        from freefall.server import Hub
+
+        self.client = Path(repo) / "app/.build/release/freefall-client"
+        self.out = out
+        # Its own offline safety check, so no second model adds latency.
+        self.hub = Hub(Config(provider=f"openai-compatible:{model}", decider="none", data_dir=str(out / "data")))
+        self.loop = asyncio.new_event_loop()
+        threading.Thread(target=self.loop.run_forever, daemon=True).start()
+        self.port = self.wait(self.listen(), 10)
+
+    def wait(self, coroutine, seconds):
+        return asyncio.run_coroutine_threadsafe(coroutine, self.loop).result(seconds)
+
+    async def listen(self):
+        from websockets.asyncio.server import serve
+
+        self.server = await serve(self.hub.websocket, "127.0.0.1", 0, max_size=8 << 20, origins=[None])
+        return self.server.sockets[0].getsockname()[1]
+
+    def do(self, app, goal, timeout=150):
+        return self.wait(self.task(app, goal, timeout), timeout + 60)
+
+    async def task(self, app, goal, timeout):
+        from freefall.telemetry import Telemetry, read_run
+
+        before = set(self.hub.sessions)
+        with open(self.out / "client.log", "ab") as log:
+            client = await asyncio.create_subprocess_exec(
+                str(self.client), "connect", "--brain", f"ws://127.0.0.1:{self.port}", "--mode", "background",
+                "--target-app", app, "--capture", "app", "--confirm", "yes", "--fps", "4", stdout=log, stderr=log)
+        try:
+            for _ in range(200):
+                new = set(self.hub.sessions) - before
+                if new and getattr(next(iter(new)), "elements", None):
+                    break
+                await asyncio.sleep(0.05)
+            else:
+                return {"receipt": "setup: the client sent no session or element table", "wall_ms": None}
+            session = new.pop()
+            await asyncio.sleep(1)  # the first frames arrive
+            telemetry = session.telemetry = Telemetry(self.out / "runs", session.clock)
+            started = time.monotonic()
+            await session.receive(json.dumps({"type": "input.text.append", "data": {"text": goal}}))
+            while session.job is None and time.monotonic() - started < 5:
+                await asyncio.sleep(0.01)
+            done, _ = await asyncio.wait({session.job}, timeout=timeout) if session.job else ((), ())
+            wall = (time.monotonic() - started) * 1000
+            actions = [a[2] for a in session.acted]
+            telemetry.close()
+            turns = [e for e in read_run(telemetry.path) if e["type"] == "turn_done"]
+            return {"receipt": session.last_error or ("finished" if done else "timed out"), "wall_ms": wall,
+                    "turns": len(turns), "actions": actions,
+                    "tokens_in": sum(e.get("input_tokens") or 0 for e in turns),
+                    "tokens_out": sum(e.get("output_tokens") or 0 for e in turns)}
+        finally:
+            if client.returncode is None:
+                client.terminate()
+            await client.wait()
+
+
+class Versus(bench.Bench):
+    """bench.Bench with the agent under test swapped per run."""
+
+    arm = "tandem"
+
+    def do(self, goal):
+        if self.arm == "tandem":
+            receipt, wall, entries = super().do(goal)
+            usage = [e.get("usage") or {} for e in entries if e.get("decision") == "turn" and e.get("turn", 0) >= 1]
+            self.extra = {"turns": len(usage),
+                          "tokens_in": sum(u.get(k, 0) for u in usage for k in ("input", "cache_read", "cache_creation")),
+                          "tokens_out": sum(u.get("output", 0) for u in usage)}
+            return receipt, wall, entries
+        self.extra = self.freefall.do(self.app, goal)
+        return self.extra.pop("receipt"), self.extra.pop("wall_ms"), []
+
+    def versus(self, task, arm):
+        self.arm, self.app, self.extra = arm, task["app"], {}
+        record = {"task": task["id"], "arm": arm, "load": bench.load_1m(), "ok": False}
+        before = bench.snapshot()
+        try:
+            self.measure(task, record)
+        finally:
+            if task["teardown"] and bench.app_open(self.app):
+                self.steps(self.app, task["teardown"])
+            if record.pop("files_pending", False) and record["ok"]:
+                record["ok"] = bench.files_match(task.get("expect_files", {}))
+            self.quit(self.app)
+        record["disturbed"] = bench.disturbance(before, bench.snapshot())
+        return {k: v for k, v in record.items() if k not in ("fresh", "context", "missing", "counted")} | self.extra
+
+
+def screen_locked():
+    """A locked Mac hides app windows and blocks capture, so every run would fail for both."""
+    return '"CGSSessionScreenIsLocked"=Yes' in bench.output("/usr/sbin/ioreg", "-n", "Root", "-d1")
+
+
+def summary(records):
+    lines = ["| Agent | Tasks done | Median time | p90 time | Median input tokens | Model turns |", "|---|---|---|---|---|---|"]
+    valid = [r for r in records if not r.get("invalid")]
+    # Only pairs: a task one side could not start says nothing about the other.
+    pairs = {(r["task"], r["run"]) for r in valid if r["arm"] == "tandem"} & {(r["task"], r["run"]) for r in valid if r["arm"] == "freefall"}
+    for arm in ("tandem", "freefall"):
+        rows = [r for r in valid if r["arm"] == arm and (r["task"], r["run"]) in pairs]
+        good = [r for r in rows if r["ok"]]
+        if not good:
+            lines.append(f"| {arm} | 0 of {len(rows)} | | | | |")
+            continue
+        walls = [r["do_wall_ms"] for r in good]
+        lines.append(f"| {arm} | {len(good)} of {len(rows)} | {statistics.median(walls) / 1000:.2f} s | "
+                     f"{bench.percentile(walls, 90) / 1000:.2f} s | {statistics.median(r.get('tokens_in', 0) for r in good):.0f} | "
+                     f"{statistics.mean(r.get('turns', 0) for r in good):.1f} |")
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--freefall", required=True)
+    parser.add_argument("--guard", required=True)
+    parser.add_argument("--engine", required=True)
+    parser.add_argument("--apps", default="Calculator,TextEdit")
+    parser.add_argument("--tasks", help="comma list of task ids")
+    parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--model", default="claude/claude-haiku-5-5")
+    args = parser.parse_args()
+    if screen_locked():
+        raise SystemExit("the screen is locked; unlock this Mac and run again")
+    tasks = json.loads(bench.TASKS.read_text())["tasks"]
+    chosen = [t for t in tasks if (t["id"] in args.tasks.split(",") if args.tasks else t["app"] in args.apps.split(","))]
+    versus = Versus(args, tasks)
+    chosen = [t for t in chosen if t["id"] not in versus.skipped]
+    for name, why in versus.skipped.items():
+        print(f"skipped {name}: {why}")
+    versus.freefall = Freefall(args.freefall, args.model, versus.dir)
+    out = bench.WORK / f"versus-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
+    records = []
+    versus.start_agent("lines")
+    try:
+        time.sleep(5)  # the planner pool warms up
+        for run in range(args.runs):
+            for n, task in enumerate(chosen):
+                order = ["tandem", "freefall"] if (n + run) % 2 == 0 else ["freefall", "tandem"]
+                for arm in order:
+                    if screen_locked():
+                        raise SystemExit(f"the screen locked during the bench; results so far: {out}")
+                    if bench.app_open(task["app"]):
+                        print(f"skipped {task['id']}: {task['app']} is open")
+                        continue
+                    record = versus.versus(task, arm) | {"run": run}
+                    records.append(record)
+                    with open(out, "a") as f:
+                        f.write(json.dumps(record) + "\n")
+                    print(f"{arm:9} {task['id']:16} load {record['load']:5.1f} {record.get('do_wall_ms') or 0:7.0f} ms  "
+                          f"{'ok' if record['ok'] else 'FAIL'}  {record.get('invalid') or record.get('receipt', '')}"[:200], flush=True)
+    finally:
+        versus.stop_agent()
+    print(summary(records))
+    print(out)
+
+
+if __name__ == "__main__":
+    main()
