@@ -401,7 +401,7 @@ Studio's and Homebrew's SDK locations, then `PATH` (or `$OCU_ADB`).
   `uiautomator dump`. That only types ASCII.
 - **Launching:** `app` is a package, which starts its launcher activity, or
   an activity such as `com.android.settings/.Settings`. `args` are passed to
-  `am start`, for example `["-d", "https://example.com"]`.
+  `am start`, for example `["-d", "https://github.com"]`.
 
 **iOS** (macOS, with Xcode) is driven through Appium's
 [WebDriverAgent](https://github.com/appium/WebDriverAgent), the XCUITest
@@ -593,7 +593,7 @@ opencomputeruse clients                 # which clients run this copy
 
 Claude Desktop reads its config when it starts, so quit and reopen it after
 installing. Kimi means Kimi Code (`kimi`); it keeps its config in
-`$KIMI_CODE_HOME`, `~/.kimi-code` by default. The legacy `kimi-cli` is not supported. A client whose entry runs another copy (an old build, or the app before it
+`$KIMI_CODE_HOME`, `~/.kimi-code` by default. A client whose entry runs another copy (an old build, or the app before it
 moved) shows as "points elsewhere"; installing again points it here.
 
 For other clients, use `{ "command": "<path to opencomputeruse>", "args": ["mcp"] }`.
